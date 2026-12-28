@@ -1,0 +1,173 @@
+
+package com.tdx.ai
+
+import android.app.Activity
+import android.os.Bundle
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.graphics.Color
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.*
+import android.graphics.Typeface
+
+class MainActivity : Activity() {
+
+    private lateinit var chatBox: LinearLayout
+    private lateinit var messageInput: EditText
+
+    private val blue = Color.rgb(35, 110, 255)
+    private val dark = Color.rgb(12, 18, 35)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(dark)
+            setPadding(18, 24, 18, 12)
+        }
+
+        val title = TextView(this).apply {
+            text = "🤖 TD X AI"
+            textSize = 30f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, 15, 0, 8)
+        }
+        root.addView(title)
+
+        val subtitle = TextView(this).apply {
+            text = "आपका Personal AI Assistant"
+            textSize = 15f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+        }
+        root.addView(subtitle)
+
+        val scroll = ScrollView(this)
+        chatBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(5, 20, 5, 10)
+        }
+
+        scroll.addView(chatBox)
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0, 1f
+            )
+        )
+
+        addMessage("TD X AI", "नमस्ते! मैं TD X AI हूँ। बताओ, मैं तुम्हारी क्या मदद करूँ?")
+
+        val inputRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        messageInput = EditText(this).apply {
+            hint = "हिंदी में लिखो..."
+            setHintTextColor(Color.GRAY)
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            setSingleLine(true)
+            setPadding(12, 8, 12, 8)
+        }
+
+        inputRow.addView(
+            messageInput,
+            LinearLayout.LayoutParams(0, 55, 1f)
+        )
+
+        val micButton = Button(this).apply {
+            text = "🎤"
+            setOnClickListener { startVoice() }
+        }
+        inputRow.addView(micButton)
+
+        val sendButton = Button(this).apply {
+            text = "भेजो"
+            setBackgroundColor(blue)
+            setTextColor(Color.WHITE)
+            setOnClickListener { sendMessage() }
+        }
+        inputRow.addView(sendButton)
+
+        root.addView(inputRow)
+        setContentView(root)
+    }
+
+    private fun addMessage(sender: String, message: String) {
+        val text = TextView(this).apply {
+            this.text = "$sender:\n$message"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setPadding(14, 12, 14, 12)
+            setBackgroundColor(Color.rgb(30, 42, 68))
+        }
+
+        val params = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        params.setMargins(0, 7, 0, 7)
+        chatBox.addView(text, params)
+    }
+
+    private fun sendMessage() {
+        val message = messageInput.text.toString().trim()
+
+        if (message.isEmpty()) return
+
+        addMessage("आप", message)
+        messageInput.text.clear()
+
+        addMessage(
+            "TD X AI",
+            "तुम्हारा संदेश मिल गया! असली AI जवाब पाने के लिए AI सर्वर कनेक्शन अगली स्टेज में जोड़ेंगे।"
+        )
+    }
+
+    private fun startVoice() {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            intent.putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            intent.putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE,
+                "hi-IN"
+            )
+            intent.putExtra(
+                RecognizerIntent.EXTRA_PROMPT,
+                "बोलिए, TD X AI सुन रहा है"
+            )
+            startActivityForResult(intent, 100)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Voice सुविधा उपलब्ध नहीं है",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == 100 && resultCode == RESULT_OK) {
+            val results = data?.getStringArrayListExtra(
+                RecognizerIntent.EXTRA_RESULTS
+            )
+            messageInput.setText(results?.firstOrNull() ?: "")
+        }
+    }
+}
