@@ -315,7 +315,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         }
                         placeholder.text = friendlyError
                         requestInProgress = false
-                        status.text = if (quotaError) "Gemini usage limit • jawab ke liye quota chahiye" else "Kनेक्शन में समस्या"
+                        status.text = if (quotaError) "Gemini usage limit • jawab ke liye quota chahiye" else "कनेक्शन में समस्या"
                         robotStatus.text = "Tumhara message mila hai"
                         if (ttsReady) {
                             robotStatus.text = "🔊 Baat kar raha hoon..."
