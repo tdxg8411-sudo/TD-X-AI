@@ -33,6 +33,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var scroll: ScrollView
     private lateinit var status: TextView
     private lateinit var robotStatus: TextView
+    private lateinit var robotFace: TextView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var requestInProgress = false
@@ -113,12 +114,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 cornerRadius = 20f
             }
         }
-        robotPanel.addView(TextView(this).apply {
+        robotFace = TextView(this).apply {
             text = "🤖"
             textSize = 42f
             gravity = Gravity.CENTER
             contentDescription = "TD X AI talking robot"
-        }, LinearLayout.LayoutParams(58, 58).apply { setMargins(0, 0, 12, 0) })
+        }
+        robotPanel.addView(robotFace, LinearLayout.LayoutParams(58, 58).apply { setMargins(0, 0, 12, 0) })
         val robotText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         robotText.addView(TextView(this).apply {
             text = "नमस्ते! मैं TD X AI हूँ"
@@ -272,6 +274,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     setRequestProperty("x-goog-api-key", key)
                 }
                 val history = loadChatHistory()
+                history.put(JSONObject().put("role", "user")
+                    .put("parts", JSONArray().put(JSONObject().put("text", displayMessage))))
+                saveChatHistory(history)
                 val requestHistory = JSONArray()
                 for (i in 0 until history.length()) requestHistory.put(history.getJSONObject(i))
                 val userParts = JSONArray().put(JSONObject().put("text", message.ifBlank { "इस अटैचमेंट का विश्लेषण करें।" }))
@@ -407,7 +412,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun restoreChatHistory() {
         val history = loadChatHistory()
         if (history.length() == 0) {
-            addMessage("नमस्ते! मैं TD X AI हूँ। सवाल पूछने के लिए API Key सेट करें और फिर संदेश भेजें।", false)
+            val greeting = if (apiKey().isBlank()) {
+                "नमस्ते! मैं TD X AI हूँ। बात शुरू करने के लिए ऊपर ⋯ दबाकर API Key सेट करें।"
+            } else {
+                "नमस्ते! मैं TD X AI हूँ। बताओ, आज क्या बात करें?"
+            }
+            addMessage(greeting, false)
             return
         }
         for (i in 0 until history.length()) {
@@ -523,14 +533,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             tts?.language = Locale("hi", "IN")
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
-                    runOnUiThread { robotStatus.text = "🔊 बोल रहा हूँ..." }
+                    runOnUiThread {
+                        robotStatus.text = "🔊 बोल रहा हूँ..."
+                        robotFace.text = "😮"
+                        robotFace.animate().scaleX(1.12f).scaleY(1.12f).setDuration(180).start()
+                    }
                 }
                 override fun onDone(utteranceId: String?) {
-                    runOnUiThread { robotStatus.text = "आपसे बात करने के लिए तैयार हूँ" }
+                    runOnUiThread {
+                        robotStatus.text = "आपसे बात करने के लिए तैयार हूँ"
+                        robotFace.text = "🤖"
+                        robotFace.animate().scaleX(1f).scaleY(1f).setDuration(180).start()
+                    }
                 }
                 @Deprecated("Deprecated in Android")
                 override fun onError(utteranceId: String?) {
-                    runOnUiThread { robotStatus.text = "आपसे बात करने के लिए तैयार हूँ" }
+                    runOnUiThread {
+                        robotStatus.text = "आपसे बात करने के लिए तैयार हूँ"
+                        robotFace.text = "🤖"
+                        robotFace.animate().scaleX(1f).scaleY(1f).setDuration(180).start()
+                    }
                 }
             })
         }
