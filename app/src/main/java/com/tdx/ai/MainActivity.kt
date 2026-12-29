@@ -308,13 +308,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         messageText.contains("quota", ignoreCase = true) ||
                         messageText.contains("rate limit", ignoreCase = true)
                     runOnUiThread {
-                        placeholder.text = if (quotaError) {
-                            "Gemini की इस्तेमाल सीमा अभी पूरी हो गई है। यह API Key की खराबी नहीं है। थोड़ी देर बाद फिर कोशिश करें या 🧠 बटन से Gemini 3.5 Flash-Lite चुनें। अगर उस मॉडल पर भी सीमा पूरी है, तो Google AI Studio में Rate limits देखें या billing/plan की जाँच करें।"
+                        val friendlyError = if (quotaError) {
+                            "Abhi Gemini ki free usage limit poori ho gayi hai. Main tumhara message samajh gaya, lekin AI server se jawab nahi aa paya. Thodi der baad dobara try karo, ya 🧠 button se Gemini 3.5 Flash-Lite chuno. Agar uski limit bhi poori hai, to Google AI Studio mein quota reset ya billing check karni hogi."
                         } else {
-                            "त्रुटि: $messageText"
+                            "Maaf karna, abhi AI se connection nahi ho paaya. Error: $messageText"
                         }
+                        placeholder.text = friendlyError
                         requestInProgress = false
-                        status.text = if (quotaError) "Gemini quota limit • अभी जवाब उपलब्ध नहीं" else "कनेक्शन में समस्या"
+                        status.text = if (quotaError) "Gemini usage limit • jawab ke liye quota chahiye" else "Kनेक्शन में समस्या"
+                        robotStatus.text = "Tumhara message mila hai"
+                        if (ttsReady) {
+                            robotStatus.text = "🔊 Baat kar raha hoon..."
+                            tts?.speak(friendlyError, TextToSpeech.QUEUE_FLUSH, null, "tdx_error")
+                        }
                     }
                 } else {
                     val parts = json.optJSONArray("candidates")
