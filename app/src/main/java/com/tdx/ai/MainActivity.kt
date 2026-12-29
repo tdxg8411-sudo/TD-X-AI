@@ -154,4 +154,3 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 }
-Add MainActivity Kotlin source code
