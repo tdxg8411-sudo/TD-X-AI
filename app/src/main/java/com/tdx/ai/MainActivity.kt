@@ -1,156 +1,235 @@
-
 package com.tdx.ai
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
-import android.speech.RecognitionListener
 import android.content.Intent
 import android.widget.*
 import android.graphics.Color
 import android.view.Gravity
 import android.view.ViewGroup
+import android.text.InputType
+import android.content.Context
+import android.speech.tts.TextToSpeech
+import org.json.JSONObject
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+import java.io.OutputStreamWriter
 import java.util.Locale
+import kotlin.concurrent.thread
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private lateinit var chatLayout: LinearLayout
     private lateinit var input: EditText
     private lateinit var scroll: ScrollView
-    private lateinit var speech: SpeechRecognizer
+    private lateinit var status: TextView
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private val prefs by lazy { getSharedPreferences("tdx_ai_settings", Context.MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        tts = TextToSpeech(this, this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 20, 20, 20)
+            setPadding(16, 12, 16, 12)
             setBackgroundColor(Color.rgb(15, 18, 30))
         }
 
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val title = TextView(this).apply {
             text = "⚡ TD X AI"
-            textSize = 28f
+            textSize = 25f
             setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(10, 20, 10, 20)
+            setPadding(4, 16, 4, 12)
         }
-        root.addView(title)
+        header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val settings = Button(this).apply {
+            text = "API Key"
+            setOnClickListener { showApiKeyDialog() }
+        }
+        header.addView(settings)
+        root.addView(header)
+
+        status = TextView(this).apply {
+            text = if (apiKey().isBlank()) "AI कनेक्शन सेट करें" else "AI कनेक्शन तैयार है"
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+            setPadding(4, 0, 4, 12)
+        }
+        root.addView(status)
 
         scroll = ScrollView(this)
-        chatLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        chatLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(chatLayout)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        root.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-
+        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         input = EditText(this).apply {
-            hint = "यहाँ अपना सवाल लिखें..."
+            hint = "अपना सवाल लिखें..."
             setHintTextColor(Color.LTGRAY)
             setTextColor(Color.WHITE)
             setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
-
         bottom.addView(input, LinearLayout.LayoutParams(0, 55, 1f))
-
-        val send = Button(this).apply {
+        bottom.addView(Button(this).apply {
             text = "Send"
             setOnClickListener { sendMessage() }
-        }
-        bottom.addView(send)
-
-        val voice = Button(this).apply {
+        })
+        bottom.addView(Button(this).apply {
             text = "🎤"
             setOnClickListener { startVoice() }
-        }
-        bottom.addView(voice)
-
+        })
         root.addView(bottom)
         setContentView(root)
 
-        addMessage("TD X AI में आपका स्वागत है! अपना सवाल लिखें या 🎤 दबाएँ।", false)
+        addMessage("नमस्ते! मैं TD X AI हूँ। सवाल पूछने के लिए API Key सेट करें और फिर संदेश भेजें।", false)
+    }
 
-        if (SpeechRecognizer.isRecognitionAvailable(this)) {
-            speech = SpeechRecognizer.createSpeechRecognizer(this)
+    private fun apiKey(): String = prefs.getString("gemini_api_key", "") ?: ""
+
+    private fun showApiKeyDialog() {
+        val field = EditText(this).apply {
+            hint = "Gemini API Key यहाँ पेस्ट करें"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(apiKey())
         }
+        AlertDialog.Builder(this)
+            .setTitle("Gemini API Key")
+            .setMessage("Key केवल इस फोन में सेव होगी; इसे GitHub कोड में नहीं रखा जाएगा।")
+            .setView(field)
+            .setPositiveButton("Save") { _, _ ->
+                val key = field.text.toString().trim()
+                prefs.edit().putString("gemini_api_key", key).apply()
+                status.text = if (key.isBlank()) "AI कनेक्शन सेट नहीं है" else "API Key सेव हो गई"
+                Toast.makeText(this, "सेटिंग सेव हो गई", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Remove") { _, _ ->
+                prefs.edit().remove("gemini_api_key").apply()
+                status.text = "AI कनेक्शन सेट नहीं है"
+            }
+            .show()
     }
 
     private fun sendMessage() {
         val message = input.text.toString().trim()
         if (message.isEmpty()) return
-
         addMessage(message, true)
         input.text.clear()
 
-        addMessage(
-            "आपका संदेश मिल गया! असली AI जवाब देने के लिए AI API कनेक्शन जोड़ना बाकी है।",
-            false
-        )
+        val key = apiKey()
+        if (key.isBlank()) {
+            addMessage("पहले ऊपर API Key दबाकर अपनी Gemini API Key सेव करें।", false)
+            return
+        }
+
+        status.text = "TD X AI जवाब तैयार कर रहा है..."
+        val placeholder = addMessage("जवाब आ रहा है...", false)
+        thread {
+            try {
+                val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$key")
+                val connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 20000
+                    readTimeout = 30000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                }
+                val part = JSONObject().put("text", message)
+                val contents = JSONArray().put(JSONObject().put("parts", JSONArray().put(part)))
+                val body = JSONObject().put("contents", contents)
+                    .put("systemInstruction", JSONObject().put("parts",
+                        JSONArray().put(JSONObject().put("text",
+                            "You are TD X AI, a helpful assistant. Reply in the same language as the user, preferably simple Hindi when they use Hindi. Be accurate and clear."))))
+                OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                connection.disconnect()
+
+                val json = JSONObject(response)
+                if (code !in 200..299) {
+                    val messageText = json.optJSONObject("error")?.optString("message") ?: "API request असफल हुई (HTTP $code)"
+                    runOnUiThread {
+                        placeholder.text = "त्रुटि: $messageText"
+                        status.text = "कनेक्शन में समस्या"
+                    }
+                } else {
+                    val answer = json.optJSONArray("candidates")
+                        ?.optJSONObject(0)?.optJSONObject("content")
+                        ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
+                        ?: "माफ़ कीजिए, जवाब नहीं मिला।"
+                    runOnUiThread {
+                        placeholder.text = answer
+                        status.text = "ऑनलाइन"
+                        if (ttsReady) tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply")
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    placeholder.text = "कनेक्शन नहीं हो पाया। इंटरनेट और API Key जाँचें।"
+                    status.text = "ऑफलाइन / त्रुटि"
+                }
+            }
+        }
     }
 
-    private fun addMessage(message: String, user: Boolean) {
+    private fun addMessage(message: String, user: Boolean): TextView {
         val text = TextView(this).apply {
             this.text = message
             textSize = 16f
             setTextColor(Color.WHITE)
             setPadding(16, 12, 16, 12)
-            setBackgroundColor(
-                if (user) Color.rgb(35, 90, 170)
-                else Color.rgb(45, 50, 65)
-            )
+            setBackgroundColor(if (user) Color.rgb(35, 90, 170) else Color.rgb(45, 50, 65))
         }
-
-        val params = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        params.setMargins(0, 8, 0, 8)
+        val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        params.setMargins(0, 7, 0, 7)
         chatLayout.addView(text, params)
         scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        return text
     }
 
     private fun startVoice() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, "Voice recognition उपलब्ध नहीं है", Toast.LENGTH_SHORT).show()
-            return
-        }
-
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_PROMPT, "बोलिए...")
         }
-
         try {
             startActivityForResult(intent, 100)
         } catch (e: Exception) {
-            Toast.makeText(this, "Voice input शुरू नहीं हो पाया", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Voice input उपलब्ध नहीं है", Toast.LENGTH_SHORT).show()
         }
     }
 
     @Deprecated("Deprecated in Android")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-
         if (requestCode == 100 && resultCode == RESULT_OK) {
-            val result = data?.getStringArrayListExtra(
-                RecognizerIntent.EXTRA_RESULTS
-            )
+            val result = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             input.setText(result?.firstOrNull() ?: "")
         }
     }
 
+    override fun onInit(statusCode: Int) {
+        if (statusCode == TextToSpeech.SUCCESS) {
+            ttsReady = true
+            tts?.language = Locale("hi", "IN")
+        }
+    }
+
     override fun onDestroy() {
-        if (::speech.isInitialized) speech.destroy()
+        tts?.stop()
+        tts?.shutdown()
         super.onDestroy()
     }
 }
