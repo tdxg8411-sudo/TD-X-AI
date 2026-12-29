@@ -304,10 +304,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val json = JSONObject(response)
                 if (code !in 200..299) {
                     val messageText = json.optJSONObject("error")?.optString("message") ?: "API request असफल हुई (HTTP $code)"
+                    val quotaError = code == 429 ||
+                        messageText.contains("quota", ignoreCase = true) ||
+                        messageText.contains("rate limit", ignoreCase = true)
                     runOnUiThread {
-                        placeholder.text = "त्रुटि: $messageText"
+                        placeholder.text = if (quotaError) {
+                            "Gemini की इस्तेमाल सीमा अभी पूरी हो गई है। यह API Key की खराबी नहीं है। थोड़ी देर बाद फिर कोशिश करें या 🧠 बटन से Gemini 3.5 Flash-Lite चुनें। अगर उस मॉडल पर भी सीमा पूरी है, तो Google AI Studio में Rate limits देखें या billing/plan की जाँच करें।"
+                        } else {
+                            "त्रुटि: $messageText"
+                        }
                         requestInProgress = false
-                        status.text = "कनेक्शन में समस्या"
+                        status.text = if (quotaError) "Gemini quota limit • अभी जवाब उपलब्ध नहीं" else "कनेक्शन में समस्या"
                     }
                 } else {
                     val parts = json.optJSONArray("candidates")
