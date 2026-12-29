@@ -44,7 +44,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 12, 16, 12)
+            setPadding(10, 6, 10, 6)
             setBackgroundColor(Color.rgb(15, 18, 30))
         }
 
@@ -57,43 +57,56 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             contentDescription = "TD X AI logo"
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        val logoParams = LinearLayout.LayoutParams(44, 44)
+        val logoParams = LinearLayout.LayoutParams(34, 34)
         logoParams.setMargins(0, 0, 10, 0)
         header.addView(logo, logoParams)
 
         val title = TextView(this).apply {
             text = "TD X AI"
-            textSize = 25f
+            textSize = 20f
             setTextColor(Color.WHITE)
-            setPadding(4, 16, 4, 12)
+            setPadding(2, 8, 2, 8)
         }
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val settings = Button(this).apply {
             text = "API Key"
+            textSize = 10f
+            setPadding(5, 2, 5, 2)
+            minHeight = 0
+            minimumHeight = 0
             setOnClickListener { showApiKeyDialog() }
         }
         header.addView(settings)
         header.addView(Button(this).apply {
-            text = "🧠 Brain"
+            text = "🧠"
+            contentDescription = "Brain model"
+            textSize = 11f
+            setPadding(4, 2, 4, 2)
+            minHeight = 0
+            minimumHeight = 0
             setOnClickListener { showModelDialog() }
         })
         header.addView(Button(this).apply {
             text = "Clear"
+            textSize = 10f
+            setPadding(4, 2, 4, 2)
+            minHeight = 0
+            minimumHeight = 0
             setOnClickListener { confirmClearChat() }
         })
         root.addView(header)
 
         val toolsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        toolsRow.addView(Button(this).apply { text = "🌐 Web"; setOnClickListener { openWebSearch() } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        toolsRow.addView(Button(this).apply { text = "▶ YouTube"; setOnClickListener { openYouTubeSearch() } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        toolsRow.addView(Button(this).apply { text = "⏰ Reminder"; setOnClickListener { showReminderDialog() } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        toolsRow.addView(Button(this).apply { text = "🌐 Web"; textSize = 10f; setPadding(2, 2, 2, 2); minHeight = 0; minimumHeight = 0; setOnClickListener { openWebSearch() } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        toolsRow.addView(Button(this).apply { text = "▶ YouTube"; textSize = 10f; setPadding(2, 2, 2, 2); minHeight = 0; minimumHeight = 0; setOnClickListener { openYouTubeSearch() } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        toolsRow.addView(Button(this).apply { text = "⏰ Reminder"; textSize = 10f; setPadding(2, 2, 2, 2); minHeight = 0; minimumHeight = 0; setOnClickListener { showReminderDialog() } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(toolsRow)
 
         status = TextView(this).apply {
             text = if (apiKey().isBlank()) "AI कनेक्शन सेट करें" else "AI कनेक्शन तैयार है"
-            textSize = 12f
+            textSize = 10f
             setTextColor(Color.LTGRAY)
-            setPadding(4, 0, 4, 12)
+            setPadding(2, 0, 2, 6)
         }
         root.addView(status)
 
@@ -110,7 +123,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
-        bottom.addView(input, LinearLayout.LayoutParams(0, 55, 1f))
+        bottom.addView(input, LinearLayout.LayoutParams(0, 44, 1f))
         bottom.addView(Button(this).apply { text = "＋"; contentDescription = "फोटो या फाइल जोड़ें"; setOnClickListener { pickAttachment() } })
         bottom.addView(Button(this).apply {
             text = "Send"
@@ -368,9 +381,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun addMessage(message: String, user: Boolean): TextView {
         val text = TextView(this).apply {
             this.text = message
-            textSize = 16f
+            textSize = 14f
             setTextColor(Color.WHITE)
-            setPadding(16, 12, 16, 12)
+            setPadding(12, 9, 12, 9)
             setBackgroundColor(if (user) Color.rgb(35, 90, 170) else Color.rgb(45, 50, 65))
         }
         val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
