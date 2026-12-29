@@ -400,16 +400,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun addMessage(message: String, user: Boolean): TextView {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = if (user) Gravity.END else Gravity.START
+            setPadding(2, 5, 2, 5)
+        }
         val text = TextView(this).apply {
             this.text = message
-            textSize = 14f
+            textSize = 15f
             setTextColor(Color.WHITE)
-            setPadding(12, 9, 12, 9)
-            setBackgroundColor(if (user) Color.rgb(35, 90, 170) else Color.rgb(45, 50, 65))
+            setPadding(14, 11, 14, 11)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(if (user) Color.rgb(48, 88, 145) else Color.rgb(38, 38, 38))
+                cornerRadius = 20f
+            }
         }
-        val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        params.setMargins(0, 7, 0, 7)
-        chatLayout.addView(text, params)
+        val params = LinearLayout.LayoutParams(
+            if (user) (resources.displayMetrics.widthPixels * 0.78f).toInt()
+            else ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        row.addView(text, params)
+        chatLayout.addView(row, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
         return text
     }
