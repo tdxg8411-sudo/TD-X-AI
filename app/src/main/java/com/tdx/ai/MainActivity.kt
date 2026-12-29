@@ -44,8 +44,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val logo = ImageView(this).apply {
+            setImageResource(com.tdx.ai.R.drawable.tdx_logo)
+            contentDescription = "TD X AI logo"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        val logoParams = LinearLayout.LayoutParams(44, 44)
+        logoParams.setMargins(0, 0, 10, 0)
+        header.addView(logo, logoParams)
+
         val title = TextView(this).apply {
-            text = "⚡ TD X AI"
+            text = "TD X AI"
             textSize = 25f
             setTextColor(Color.WHITE)
             setPadding(4, 16, 4, 12)
