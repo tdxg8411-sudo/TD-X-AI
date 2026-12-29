@@ -32,6 +32,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var input: EditText
     private lateinit var scroll: ScrollView
     private lateinit var status: TextView
+    private lateinit var robotStatus: TextView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var requestInProgress = false
@@ -102,6 +103,39 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(4, 0, 4, 8)
         }
         root.addView(status)
+
+        val robotPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(14, 10, 14, 10)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(31, 37, 48))
+                cornerRadius = 20f
+            }
+        }
+        robotPanel.addView(TextView(this).apply {
+            text = "🤖"
+            textSize = 42f
+            gravity = Gravity.CENTER
+            contentDescription = "TD X AI talking robot"
+        }, LinearLayout.LayoutParams(58, 58).apply { setMargins(0, 0, 12, 0) })
+        val robotText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        robotText.addView(TextView(this).apply {
+            text = "नमस्ते! मैं TD X AI हूँ"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        robotStatus = TextView(this).apply {
+            text = "आपसे बात करने के लिए तैयार हूँ"
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+        }
+        robotText.addView(robotStatus)
+        robotPanel.addView(robotText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(robotPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(0, 2, 0, 8)
+        })
 
         scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -290,7 +324,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         placeholder.text = finalAnswer
                         requestInProgress = false
                         status.text = "ऑनलाइन • " + modelId() + " • बातचीत सेव है"
-                        if (ttsReady) tts?.speak(finalAnswer, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply")
+                        if (ttsReady) {
+                            robotStatus.text = "🔊 बोल रहा हूँ..."
+                            tts?.speak(finalAnswer, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply")
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -471,6 +508,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (statusCode == TextToSpeech.SUCCESS) {
             ttsReady = true
             tts?.language = Locale("hi", "IN")
+            tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    runOnUiThread { robotStatus.text = "🔊 बोल रहा हूँ..." }
+                }
+                override fun onDone(utteranceId: String?) {
+                    runOnUiThread { robotStatus.text = "आपसे बात करने के लिए तैयार हूँ" }
+                }
+                @Deprecated("Deprecated in Android")
+                override fun onError(utteranceId: String?) {
+                    runOnUiThread { robotStatus.text = "आपसे बात करने के लिए तैयार हूँ" }
+                }
+            })
         }
     }
 
