@@ -119,7 +119,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(bottom)
         setContentView(root)
 
-        addMessage("नमस्ते! मैं TD X AI हूँ। सवाल पूछने के लिए API Key सेट करें और फिर संदेश भेजें।", false)
+        restoreChatHistory()
     }
 
     private fun apiKey(): String = prefs.getString("gemini_api_key", "") ?: ""
@@ -291,6 +291,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val alarm = getSystemService(ALARM_SERVICE) as AlarmManager
         alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
         Toast.makeText(this, "रिमाइंडर सेव हो गया।", Toast.LENGTH_LONG).show()
+    }
+
+    private fun restoreChatHistory() {
+        val history = loadChatHistory()
+        if (history.length() == 0) {
+            addMessage("नमस्ते! मैं TD X AI हूँ। सवाल पूछने के लिए API Key सेट करें और फिर संदेश भेजें।", false)
+            return
+        }
+        for (i in 0 until history.length()) {
+            val item = history.optJSONObject(i) ?: continue
+            val role = item.optString("role")
+            val parts = item.optJSONArray("parts") ?: continue
+            val message = parts.optJSONObject(0)?.optString("text") ?: continue
+            if (message.isNotBlank()) addMessage(message, role == "user")
+        }
     }
 
     private fun loadChatHistory(): JSONArray {
