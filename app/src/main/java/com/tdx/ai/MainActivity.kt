@@ -74,6 +74,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         header.addView(settings)
         header.addView(Button(this).apply {
+            text = "🧠 Brain"
+            setOnClickListener { showModelDialog() }
+        })
+        header.addView(Button(this).apply {
             text = "Clear"
             setOnClickListener { confirmClearChat() }
         })
@@ -124,6 +128,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun apiKey(): String = prefs.getString("gemini_api_key", "") ?: ""
 
+    private fun modelId(): String = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
+
+    private fun showModelDialog() {
+        val models = arrayOf("Gemini 3.8 Flash — अधिक शक्तिशाली", "Gemini 3.5 Flash-Lite — तेज़")
+        val ids = arrayOf("gemini-3.8-flash", "gemini-3.5-flash-lite")
+        val selected = ids.indexOf(modelId()).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("TD X AI का Brain")
+            .setMessage("ज़्यादा कठिन सवालों और गहरी reasoning के लिए 3.8 Flash चुनें।")
+            .setSingleChoiceItems(models, selected) { dialog, which ->
+                prefs.edit().putString("gemini_model", ids[which]).apply()
+                status.text = "AI मॉडल: " + ids[which]
+                Toast.makeText(this, models[which] + " चुना गया", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("बंद करें", null)
+            .show()
+    }
+
     private fun showApiKeyDialog() {
         val field = EditText(this).apply {
             hint = "Gemini API Key यहाँ पेस्ट करें"
@@ -171,13 +194,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val placeholder = addMessage("जवाब आ रहा है...", false)
         thread {
             try {
-                val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$key")
+                val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/${modelId()}:generateContent")
                 val connection = (endpoint.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20000
                     readTimeout = 30000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    setRequestProperty("x-goog-api-key", key)
                 }
                 val history = loadChatHistory()
                 val requestHistory = JSONArray()
@@ -199,6 +223,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     .put("systemInstruction", JSONObject().put("parts",
                         JSONArray().put(JSONObject().put("text",
                             "You are TD X AI, a capable and honest personal AI assistant for Android. Reply in the user's language, especially simple Hindi or Hinglish when they use it. Remember the conversation context provided in this request. Help with explanations, study, coding, Android, YouTube, planning, and productivity. Never claim you performed actions on the phone, searched the web, created files, or changed accounts unless a tool actually did it. Ask permission before actions that affect the user's device or data. Be clear about limitations and never invent facts."))))
+                    .put("generationConfig", JSONObject()
+                        .put("temperature", 0.7)
+                        .put("maxOutputTokens", 4096))
                     .put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
                 OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
                 val code = connection.responseCode
@@ -228,7 +255,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     runOnUiThread {
                         placeholder.text = finalAnswer
                         requestInProgress = false
-                        status.text = "ऑनलाइन • बातचीत सेव है"
+                        status.text = "ऑनलाइन • " + modelId() + " • बातचीत सेव है"
                         if (ttsReady) tts?.speak(finalAnswer, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply")
                     }
                 }
