@@ -28,6 +28,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var requestInProgress = false
     private val prefs by lazy { getSharedPreferences("tdx_ai_settings", Context.MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,6 +66,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { showApiKeyDialog() }
         }
         header.addView(settings)
+        header.addView(Button(this).apply {
+            text = "Clear"
+            setOnClickListener { confirmClearChat() }
+        })
         root.addView(header)
 
         status = TextView(this).apply {
@@ -135,12 +140,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         addMessage(message, true)
         input.text.clear()
 
+        if (requestInProgress) {
+            Toast.makeText(this, "पहले मौजूदा जवाब पूरा होने दें।", Toast.LENGTH_SHORT).show()
+            return
+        }
         val key = apiKey()
         if (key.isBlank()) {
             addMessage("पहले ऊपर API Key दबाकर अपनी Gemini API Key सेव करें।", false)
             return
         }
 
+        requestInProgress = true
         status.text = "TD X AI जवाब तैयार कर रहा है..."
         val placeholder = addMessage("जवाब आ रहा है...", false)
         thread {
@@ -153,12 +163,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 }
-                val part = JSONObject().put("text", message)
-                val contents = JSONArray().put(JSONObject().put("parts", JSONArray().put(part)))
-                val body = JSONObject().put("contents", contents)
+                val history = loadChatHistory()
+                history.put(JSONObject()
+                    .put("role", "user")
+                    .put("parts", JSONArray().put(JSONObject().put("text", message))))
+                val body = JSONObject().put("contents", history)
                     .put("systemInstruction", JSONObject().put("parts",
                         JSONArray().put(JSONObject().put("text",
-                            "You are TD X AI, a helpful assistant. Reply in the same language as the user, preferably simple Hindi when they use Hindi. Be accurate and clear."))))
+                            "You are TD X AI, a capable and honest personal AI assistant for Android. Reply in the user's language, especially simple Hindi or Hinglish when they use it. Remember the conversation context provided in this request. Help with explanations, study, coding, Android, YouTube, planning, and productivity. Never claim you performed actions on the phone, searched the web, created files, or changed accounts unless a tool actually did it. Ask permission before actions that affect the user's device or data. Be clear about limitations and never invent facts."))))
+                    .put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
                 OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -170,26 +183,65 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val messageText = json.optJSONObject("error")?.optString("message") ?: "API request असफल हुई (HTTP $code)"
                     runOnUiThread {
                         placeholder.text = "त्रुटि: $messageText"
+                        requestInProgress = false
                         status.text = "कनेक्शन में समस्या"
                     }
                 } else {
-                    val answer = json.optJSONArray("candidates")
-                        ?.optJSONObject(0)?.optJSONObject("content")
-                        ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
-                        ?: "माफ़ कीजिए, जवाब नहीं मिला।"
+                    val parts = json.optJSONArray("candidates")
+                        ?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                    val answer = if (parts == null) "" else (0 until parts.length())
+                        .mapNotNull { index -> parts.optJSONObject(index)?.optString("text") }
+                        .filter { it.isNotBlank() }.joinToString("\n")
+                    val finalAnswer = answer.ifBlank { "माफ़ कीजिए, जवाब नहीं मिला।" }
+                    history.put(JSONObject()
+                        .put("role", "model")
+                        .put("parts", JSONArray().put(JSONObject().put("text", finalAnswer))))
+                    saveChatHistory(history)
                     runOnUiThread {
-                        placeholder.text = answer
-                        status.text = "ऑनलाइन"
-                        if (ttsReady) tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply")
+                        placeholder.text = finalAnswer
+                        requestInProgress = false
+                        status.text = "ऑनलाइन • बातचीत सेव है"
+                        if (ttsReady) tts?.speak(finalAnswer, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply")
                     }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     placeholder.text = "कनेक्शन नहीं हो पाया। इंटरनेट और API Key जाँचें।"
+                    requestInProgress = false
                     status.text = "ऑफलाइन / त्रुटि"
                 }
             }
         }
+    }
+
+    private fun loadChatHistory(): JSONArray {
+        return try {
+            JSONArray(prefs.getString("chat_history", "[]") ?: "[]")
+        } catch (_: Exception) {
+            JSONArray()
+        }
+    }
+
+    private fun saveChatHistory(history: JSONArray) {
+        // Keep the latest 20 messages to preserve useful context without growing storage forever.
+        val trimmed = JSONArray()
+        val start = (history.length() - 20).coerceAtLeast(0)
+        for (i in start until history.length()) trimmed.put(history.getJSONObject(i))
+        prefs.edit().putString("chat_history", trimmed.toString()).apply()
+    }
+
+    private fun confirmClearChat() {
+        AlertDialog.Builder(this)
+            .setTitle("बातचीत मिटाएँ?")
+            .setMessage("इस फोन में सेव हुई TD X AI चैट हिस्ट्री हट जाएगी।")
+            .setPositiveButton("मिटाएँ") { _, _ ->
+                prefs.edit().remove("chat_history").apply()
+                chatLayout.removeAllViews()
+                addMessage("चैट हिस्ट्री साफ़ हो गई। अब नई बातचीत शुरू करें।", false)
+                status.text = if (apiKey().isBlank()) "AI कनेक्शन सेट करें" else "नई बातचीत तैयार है"
+            }
+            .setNegativeButton("रहने दें", null)
+            .show()
     }
 
     private fun addMessage(message: String, user: Boolean): TextView {
