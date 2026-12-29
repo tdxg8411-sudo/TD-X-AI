@@ -2,6 +2,11 @@ package com.tdx.ai
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.app.TimePickerDialog
+import android.net.Uri
+import android.util.Base64
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.content.Intent
@@ -18,6 +23,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.io.OutputStreamWriter
 import java.util.Locale
+import java.util.Calendar
 import kotlin.concurrent.thread
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
@@ -29,6 +35,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var requestInProgress = false
+    private var selectedAttachment: Pair<ByteArray, String>? = null
     private val prefs by lazy { getSharedPreferences("tdx_ai_settings", Context.MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,6 +79,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         })
         root.addView(header)
 
+        val toolsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        toolsRow.addView(Button(this).apply { text = "🌐 Web"; setOnClickListener { openWebSearch() } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        toolsRow.addView(Button(this).apply { text = "▶ YouTube"; setOnClickListener { openYouTubeSearch() } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        toolsRow.addView(Button(this).apply { text = "⏰ Reminder"; setOnClickListener { showReminderDialog() } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(toolsRow)
+
         status = TextView(this).apply {
             text = if (apiKey().isBlank()) "AI कनेक्शन सेट करें" else "AI कनेक्शन तैयार है"
             textSize = 12f
@@ -94,6 +107,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
         bottom.addView(input, LinearLayout.LayoutParams(0, 55, 1f))
+        bottom.addView(Button(this).apply { text = "＋"; contentDescription = "फोटो या फाइल जोड़ें"; setOnClickListener { pickAttachment() } })
         bottom.addView(Button(this).apply {
             text = "Send"
             setOnClickListener { sendMessage() }
@@ -136,14 +150,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun sendMessage() {
         val message = input.text.toString().trim()
-        if (message.isEmpty()) return
-        addMessage(message, true)
-        input.text.clear()
-
+        if (message.isEmpty() && selectedAttachment == null) return
         if (requestInProgress) {
             Toast.makeText(this, "पहले मौजूदा जवाब पूरा होने दें।", Toast.LENGTH_SHORT).show()
             return
         }
+        val attachment = selectedAttachment
+        val displayMessage = if (attachment == null) message else (message.ifBlank { "इस अटैचमेंट को समझाइए।" } + " [फाइल जोड़ी गई]")
+        addMessage(displayMessage, true)
+        input.text.clear()
+        selectedAttachment = null
         val key = apiKey()
         if (key.isBlank()) {
             addMessage("पहले ऊपर API Key दबाकर अपनी Gemini API Key सेव करें।", false)
@@ -164,10 +180,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 }
                 val history = loadChatHistory()
-                history.put(JSONObject()
-                    .put("role", "user")
-                    .put("parts", JSONArray().put(JSONObject().put("text", message))))
-                val body = JSONObject().put("contents", history)
+                val requestHistory = JSONArray()
+                for (i in 0 until history.length()) requestHistory.put(history.getJSONObject(i))
+                val userParts = JSONArray().put(JSONObject().put("text", message.ifBlank { "इस अटैचमेंट का विश्लेषण करें।" }))
+                if (attachment != null) {
+                    userParts.put(JSONObject().put("inlineData", JSONObject()
+                        .put("mimeType", attachment.second)
+                        .put("data", Base64.encodeToString(attachment.first, Base64.NO_WRAP))))
+                }
+                requestHistory.put(JSONObject().put("role", "user").put("parts", userParts))
+                history.put(JSONObject().put("role", "user")
+                    .put("parts", JSONArray().put(JSONObject().put("text", displayMessage))))
+                val body = JSONObject().put("contents", requestHistory)
                     .put("systemInstruction", JSONObject().put("parts",
                         JSONArray().put(JSONObject().put("text",
                             "You are TD X AI, a capable and honest personal AI assistant for Android. Reply in the user's language, especially simple Hindi or Hinglish when they use it. Remember the conversation context provided in this request. Help with explanations, study, coding, Android, YouTube, planning, and productivity. Never claim you performed actions on the phone, searched the web, created files, or changed accounts unless a tool actually did it. Ask permission before actions that affect the user's device or data. Be clear about limitations and never invent facts."))))
@@ -212,6 +236,53 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         }
+    }
+
+    private fun pickAttachment() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "application/pdf", "text/plain", "video/mp4"))
+        }
+        startActivityForResult(intent, 101)
+    }
+
+    private fun openWebSearch() {
+        val query = input.text.toString().trim().ifBlank { "आज की मुख्य खबरें" }
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))))
+    }
+
+    private fun openYouTubeSearch() {
+        val query = input.text.toString().trim().ifBlank { "लोकप्रिय वीडियो" }
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(query))))
+    }
+
+    private fun showReminderDialog() {
+        val titleField = EditText(this).apply { hint = "रिमाइंडर किस बात का है?"; setText(input.text.toString()) }
+        AlertDialog.Builder(this).setTitle("नया रिमाइंडर")
+            .setMessage("समय चुनें। चुने हुए समय पर फोन पर नोटिफिकेशन आएगा।")
+            .setView(titleField)
+            .setPositiveButton("समय चुनें") { _, _ ->
+                val reminderTitle = titleField.text.toString().trim().ifBlank { "TD X AI रिमाइंडर" }
+                val now = Calendar.getInstance()
+                TimePickerDialog(this, { _, hour, minute ->
+                    val trigger = Calendar.getInstance().apply {
+                        set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute)
+                        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                        if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+                    }.timeInMillis
+                    scheduleReminder(reminderTitle, trigger)
+                }, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), false).show()
+            }.setNegativeButton("रद्द", null).show()
+    }
+
+    private fun scheduleReminder(title: String, triggerAt: Long) {
+        val code = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+        val intent = Intent(this, ReminderReceiver::class.java).putExtra("title", title)
+        val pending = PendingIntent.getBroadcast(this, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val alarm = getSystemService(ALARM_SERVICE) as AlarmManager
+        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        Toast.makeText(this, "रिमाइंडर सेव हो गया।", Toast.LENGTH_LONG).show()
     }
 
     private fun loadChatHistory(): JSONArray {
@@ -278,6 +349,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (requestCode == 100 && resultCode == RESULT_OK) {
             val result = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             input.setText(result?.firstOrNull() ?: "")
+        } else if (requestCode == 101 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                val mime = contentResolver.getType(uri) ?: "application/octet-stream"
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: byteArrayOf()
+                val maxBytes = if (mime.startsWith("video/")) 7 * 1024 * 1024 else 10 * 1024 * 1024
+                if (bytes.isEmpty() || bytes.size > maxBytes) {
+                    Toast.makeText(this, "फाइल खाली है या बहुत बड़ी है। छोटी फाइल चुनें।", Toast.LENGTH_LONG).show()
+                } else if (!(mime.startsWith("image/") || mime == "application/pdf" || mime == "text/plain" || mime == "video/mp4")) {
+                    Toast.makeText(this, "अभी फोटो, PDF, TXT और MP4 फाइल समर्थित हैं।", Toast.LENGTH_LONG).show()
+                } else {
+                    selectedAttachment = Pair(bytes, mime)
+                    addMessage("अटैचमेंट तैयार है (" + mime + ")। अब सवाल लिखकर Send दबाएँ।", false)
+                }
+            } catch (_: Exception) {
+                Toast.makeText(this, "फाइल पढ़ी नहीं जा सकी।", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
