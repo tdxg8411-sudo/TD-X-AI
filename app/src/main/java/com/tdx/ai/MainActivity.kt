@@ -184,9 +184,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 for (i in 0 until history.length()) requestHistory.put(history.getJSONObject(i))
                 val userParts = JSONArray().put(JSONObject().put("text", message.ifBlank { "इस अटैचमेंट का विश्लेषण करें।" }))
                 if (attachment != null) {
-                    userParts.put(JSONObject().put("inlineData", JSONObject()
-                        .put("mimeType", attachment.second)
-                        .put("data", Base64.encodeToString(attachment.first, Base64.NO_WRAP))))
+                    if (attachment.second == "text/plain") {
+                        userParts.put(JSONObject().put("text", String(attachment.first, Charsets.UTF_8)))
+                    } else {
+                        userParts.put(JSONObject().put("inlineData", JSONObject()
+                            .put("mimeType", attachment.second)
+                            .put("data", Base64.encodeToString(attachment.first, Base64.NO_WRAP))))
+                    }
                 }
                 requestHistory.put(JSONObject().put("role", "user").put("parts", userParts))
                 history.put(JSONObject().put("role", "user")
@@ -277,6 +281,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun scheduleReminder(title: String, triggerAt: Long) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 102)
+        }
         val code = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
         val intent = Intent(this, ReminderReceiver::class.java).putExtra("title", title)
         val pending = PendingIntent.getBroadcast(this, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
