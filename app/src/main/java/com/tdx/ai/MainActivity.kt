@@ -247,6 +247,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 }
                 val history = loadChatHistory()
+                history.put(JSONObject().put("role", "user")
+                    .put("parts", JSONArray().put(JSONObject().put("text", displayMessage))))
+                saveChatHistory(history)
                 val messages = JSONArray()
                 messages.put(JSONObject().put("role", "system").put("content",
                     "You are TD X AI, a helpful conversational assistant. Reply in the user's language. For Hindi/Hinglish, use simple everyday Hindi/Hinglish. Be honest and use conversation history."))
@@ -257,7 +260,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val role = if (item.optString("role") == "model") "assistant" else "user"
                     if (content.isNotBlank()) messages.put(JSONObject().put("role", role).put("content", content))
                 }
-                messages.put(JSONObject().put("role", "user").put("content", message.ifBlank { "अटैचमेंट के बारे में मदद करें।" }))
                 val body = JSONObject().put("messages", messages)
                 OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
                 val code = connection.responseCode
@@ -279,7 +281,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         }
                         placeholder.text = friendlyError
                         requestInProgress = false
-                        status.text = if (quotaError) "Gemini usage limit • jawab ke liye quota chahiye" else "कनेक्शन में समस्या"
+                        status.text = if (quotaError) "OpenAI usage limit • quota जाँचें" else "कनेक्शन में समस्या"
                         robotStatus.text = "Tumhara message mila hai"
                         if (ttsReady) {
                             robotStatus.text = "🔊 Baat kar raha hoon..."
