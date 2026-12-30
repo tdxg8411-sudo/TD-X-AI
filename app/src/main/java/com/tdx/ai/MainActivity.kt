@@ -77,16 +77,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         header.addView(Button(this).apply {
             text = "🧠"
             contentDescription = "Brain model"
-            setOnClickListener { showModelDialog() }
+            setOnClickListener { showBackendDialog() }
         })
         header.addView(Button(this).apply {
             text = "⋯"
             contentDescription = "More settings"
             setOnClickListener {
-                val items = arrayOf("API Key", "Web Search", "YouTube", "Reminder", "Clear chat")
+                val items = arrayOf("Backend URL", "Web Search", "YouTube", "Reminder", "Clear chat")
                 AlertDialog.Builder(this@MainActivity).setItems(items) { _, which ->
                     when (which) {
-                        0 -> showApiKeyDialog()
+                        0 -> showBackendDialog()
                         1 -> openWebSearch()
                         2 -> openYouTubeSearch()
                         3 -> showReminderDialog()
@@ -98,7 +98,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(header)
 
         status = TextView(this).apply {
-            text = if (apiKey().isBlank()) "API Key सेट करें" else "ऑनलाइन होने के लिए तैयार"
+            text = if (backendUrl().isBlank()) "Backend URL सेट करें" else "OpenAI से जुड़ने के लिए तैयार"
             textSize = 11f
             setTextColor(Color.LTGRAY)
             setPadding(4, 0, 4, 8)
@@ -196,49 +196,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         restoreChatHistory()
     }
 
-    private fun apiKey(): String = prefs.getString("gemini_api_key", "") ?: ""
+    private fun backendUrl(): String = prefs.getString("openai_backend_url", "") ?: ""
 
-    private fun modelId(): String = prefs.getString("gemini_model", "gemini-3.8-flash") ?: "gemini-3.8-flash"
-
-    private fun showModelDialog() {
-        val models = arrayOf("Gemini 3.8 Flash — अधिक शक्तिशाली", "Gemini 3.5 Flash-Lite — तेज़")
-        val ids = arrayOf("gemini-3.8-flash", "gemini-3.5-flash-lite")
-        val selected = ids.indexOf(modelId()).coerceAtLeast(0)
-        AlertDialog.Builder(this)
-            .setTitle("TD X AI का Brain")
-            .setMessage("ज़्यादा कठिन सवालों और गहरी reasoning के लिए 3.8 Flash चुनें।")
-            .setSingleChoiceItems(models, selected) { dialog, which ->
-                prefs.edit().putString("gemini_model", ids[which]).apply()
-                status.text = "AI मॉडल: " + ids[which]
-                Toast.makeText(this, models[which] + " चुना गया", Toast.LENGTH_SHORT).show()
-                dialog.dismiss()
-            }
-            .setNegativeButton("बंद करें", null)
-            .show()
-    }
-
-    private fun showApiKeyDialog() {
+    private fun showBackendDialog() {
         val field = EditText(this).apply {
-            hint = "Gemini API Key यहाँ पेस्ट करें"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(apiKey())
+            hint = "https://your-worker.workers.dev"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setText(backendUrl())
         }
-        AlertDialog.Builder(this)
-            .setTitle("Gemini API Key")
-            .setMessage("Key केवल इस फोन में सेव होगी; इसे GitHub कोड में नहीं रखा जाएगा।")
+        AlertDialog.Builder(this).setTitle("OpenAI Backend URL")
+            .setMessage("OpenAI API Key सुरक्षित Backend में रहेगी, फोन या APK में नहीं।")
             .setView(field)
             .setPositiveButton("Save") { _, _ ->
-                val key = field.text.toString().trim()
-                prefs.edit().putString("gemini_api_key", key).apply()
-                status.text = if (key.isBlank()) "AI कनेक्शन सेट नहीं है" else "API Key सेव हो गई"
+                val value = field.text.toString().trim().trimEnd('/')
+                prefs.edit().putString("openai_backend_url", value).apply()
+                status.text = if (value.isBlank()) "Backend URL सेट नहीं है" else "Backend URL सेव हो गया"
                 Toast.makeText(this, "सेटिंग सेव हो गई", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Cancel", null)
-            .setNeutralButton("Remove") { _, _ ->
-                prefs.edit().remove("gemini_api_key").apply()
-                status.text = "AI कनेक्शन सेट नहीं है"
-            }
-            .show()
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun sendMessage() {
@@ -253,9 +227,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         addMessage(displayMessage, true)
         input.text.clear()
         selectedAttachment = null
-        val key = apiKey()
-        if (key.isBlank()) {
-            addMessage("पहले ऊपर API Key दबाकर अपनी Gemini API Key सेव करें।", false)
+        val backend = backendUrl()
+        if (backend.isBlank()) {
+            addMessage("पहले ⋯ दबाकर OpenAI Backend URL सेट करें।", false)
             return
         }
 
@@ -264,42 +238,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val placeholder = addMessage("जवाब आ रहा है...", false)
         thread {
             try {
-                val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/${modelId()}:generateContent")
+                val endpoint = URL(backend + "/chat")
                 val connection = (endpoint.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20000
-                    readTimeout = 30000
+                    readTimeout = 60000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                    setRequestProperty("x-goog-api-key", key)
                 }
                 val history = loadChatHistory()
-                history.put(JSONObject().put("role", "user")
-                    .put("parts", JSONArray().put(JSONObject().put("text", displayMessage))))
-                saveChatHistory(history)
-                val requestHistory = JSONArray()
-                for (i in 0 until history.length()) requestHistory.put(history.getJSONObject(i))
-                val userParts = JSONArray().put(JSONObject().put("text", message.ifBlank { "इस अटैचमेंट का विश्लेषण करें।" }))
-                if (attachment != null) {
-                    if (attachment.second == "text/plain") {
-                        userParts.put(JSONObject().put("text", String(attachment.first, Charsets.UTF_8)))
-                    } else {
-                        userParts.put(JSONObject().put("inlineData", JSONObject()
-                            .put("mimeType", attachment.second)
-                            .put("data", Base64.encodeToString(attachment.first, Base64.NO_WRAP))))
-                    }
+                val messages = JSONArray()
+                messages.put(JSONObject().put("role", "system").put("content",
+                    "You are TD X AI, a helpful conversational assistant. Reply in the user's language. For Hindi/Hinglish, use simple everyday Hindi/Hinglish. Be honest and use conversation history."))
+                for (i in 0 until history.length()) {
+                    val item = history.optJSONObject(i) ?: continue
+                    val parts = item.optJSONArray("parts") ?: continue
+                    val content = parts.optJSONObject(0)?.optString("text") ?: continue
+                    val role = if (item.optString("role") == "model") "assistant" else "user"
+                    if (content.isNotBlank()) messages.put(JSONObject().put("role", role).put("content", content))
                 }
-                requestHistory.put(JSONObject().put("role", "user").put("parts", userParts))
-                history.put(JSONObject().put("role", "user")
-                    .put("parts", JSONArray().put(JSONObject().put("text", displayMessage))))
-                val body = JSONObject().put("contents", requestHistory)
-                    .put("systemInstruction", JSONObject().put("parts",
-                        JSONArray().put(JSONObject().put("text",
-                            "You are TD X AI, a warm, highly capable conversational assistant. Speak naturally like a thoughtful human conversation partner, not like a form, search box, or scripted bot. Always reply in the language and style the user uses; for Hindi/Hinglish, use simple everyday Hindi/Hinglish. Understand short follow-ups using the full conversation history. Answer the actual question directly, explain clearly with useful detail, and ask at most one brief follow-up only when needed. Do not repeat greetings, API-key instructions, or generic disclaimers in every reply. Be friendly, curious, patient, confident but honest; admit uncertainty rather than inventing facts. Help with general knowledge, reasoning, writing, study, coding, Android, YouTube, planning, and productivity. Never claim you performed actions on the phone, searched the web, created files, or changed accounts unless a tool actually did it. Ask permission before actions that affect the user's device or data."))))
-                    .put("generationConfig", JSONObject()
-                        .put("temperature", 0.7)
-                        .put("maxOutputTokens", 4096))
-                    .put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
+                messages.put(JSONObject().put("role", "user").put("content", message.ifBlank { "अटैचमेंट के बारे में मदद करें।" }))
+                val body = JSONObject().put("messages", messages)
                 OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -314,7 +273,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         messageText.contains("rate limit", ignoreCase = true)
                     runOnUiThread {
                         val friendlyError = if (quotaError) {
-                            "Abhi Gemini ki free usage limit poori ho gayi hai. Main tumhara message samajh gaya, lekin AI server se jawab nahi aa paya. Thodi der baad dobara try karo, ya 🧠 button se Gemini 3.5 Flash-Lite chuno. Agar uski limit bhi poori hai, to Google AI Studio mein quota reset ya billing check karni hogi."
+                            "OpenAI usage ya billing limit aa gayi hai. Thodi der baad dobara try karo aur OpenAI API billing/usage check karo."
                         } else {
                             "Maaf karna, abhi AI se connection nahi ho paaya. Error: $messageText"
                         }
@@ -328,11 +287,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         }
                     }
                 } else {
-                    val parts = json.optJSONArray("candidates")
-                        ?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
-                    val answer = if (parts == null) "" else (0 until parts.length())
-                        .mapNotNull { index -> parts.optJSONObject(index)?.optString("text") }
-                        .filter { it.isNotBlank() }.joinToString("\n")
+                    val answer = json.optJSONArray("choices")?.optJSONObject(0)
+                        ?.optJSONObject("message")?.optString("content") ?: ""
                     val finalAnswer = answer.ifBlank { "माफ़ कीजिए, जवाब नहीं मिला।" }
                     history.put(JSONObject()
                         .put("role", "model")
@@ -341,7 +297,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     runOnUiThread {
                         placeholder.text = finalAnswer
                         requestInProgress = false
-                        status.text = "ऑनलाइन • " + modelId() + " • बातचीत सेव है"
+                        status.text = "ऑनलाइन • " + "OpenAI" + " • बातचीत सेव है"
                         if (ttsReady) {
                             robotStatus.text = "🔊 बोल रहा हूँ..."
                             tts?.speak(finalAnswer, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply")
@@ -412,8 +368,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun restoreChatHistory() {
         val history = loadChatHistory()
         if (history.length() == 0) {
-            val greeting = if (apiKey().isBlank()) {
-                "नमस्ते! मैं TD X AI हूँ। बात शुरू करने के लिए ऊपर ⋯ दबाकर API Key सेट करें।"
+            val greeting = if (backendUrl().isBlank()) {
+                "नमस्ते! मैं TD X AI हूँ। बात शुरू करने के लिए ऊपर ⋯ दबाकर Backend URL सेट करें।"
             } else {
                 "नमस्ते! मैं TD X AI हूँ। बताओ, आज क्या बात करें?"
             }
@@ -453,7 +409,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 prefs.edit().remove("chat_history").apply()
                 chatLayout.removeAllViews()
                 addMessage("चैट हिस्ट्री साफ़ हो गई। अब नई बातचीत शुरू करें।", false)
-                status.text = if (apiKey().isBlank()) "AI कनेक्शन सेट करें" else "नई बातचीत तैयार है"
+                status.text = if (backendUrl().isBlank()) "AI कनेक्शन सेट करें" else "नई बातचीत तैयार है"
             }
             .setNegativeButton("रहने दें", null)
             .show()
