@@ -26,10 +26,10 @@ export default {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: "gpt-4.1-mini",
+          model: "gpt-6.2-sol",
+          reasoning_effort: "medium",
           messages: body.messages,
-          temperature: 0.7,
-          max_tokens: 4096
+          max_completion_tokens: 4096
         })
       });
       return new Response(await upstream.text(), { status: upstream.status, headers });
