@@ -256,9 +256,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 for (i in 0 until history.length()) {
                     val item = history.optJSONObject(i) ?: continue
                     val parts = item.optJSONArray("parts") ?: continue
-                    val content = parts.optJSONObject(0)?.optString("text") ?: continue
+                    val textContent = parts.optJSONObject(0)?.optString("text") ?: continue
                     val role = if (item.optString("role") == "model") "assistant" else "user"
-                    if (content.isNotBlank()) messages.put(JSONObject().put("role", role).put("content", content))
+                    if (textContent.isNotBlank()) {
+                        if (i == history.length() - 1 && role == "user" && attachment != null && attachment.second.startsWith("image/")) {
+                            val encoded = Base64.encodeToString(attachment.first, Base64.NO_WRAP)
+                            val dataUrl = "data:" + attachment.second + ";base64," + encoded
+                            val contentParts = JSONArray()
+                                .put(JSONObject().put("type", "text").put("text", textContent))
+                                .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", dataUrl).put("detail", "auto")))
+                            messages.put(JSONObject().put("role", role).put("content", contentParts))
+                        } else if (i == history.length() - 1 && role == "user" && attachment != null && attachment.second == "text/plain") {
+                            val fileText = String(attachment.first, Charsets.UTF_8).take(20000)
+                            messages.put(JSONObject().put("role", role).put("content", textContent + "\n\nAttached text file:\n" + fileText))
+                        } else {
+                            messages.put(JSONObject().put("role", role).put("content", textContent))
+                        }
+                    }
                 }
                 val body = JSONObject().put("messages", messages)
                 OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
@@ -320,7 +334,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "application/pdf", "text/plain", "video/mp4"))
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png", "image/webp", "image/gif", "text/plain"))
         }
         startActivityForResult(intent, 101)
     }
@@ -470,11 +484,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             try {
                 val mime = contentResolver.getType(uri) ?: "application/octet-stream"
                 val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: byteArrayOf()
-                val maxBytes = if (mime.startsWith("video/")) 7 * 1024 * 1024 else 10 * 1024 * 1024
+                val maxBytes = 10 * 1024 * 1024
+                val supportedImage = mime == "image/jpeg" || mime == "image/png" || mime == "image/webp" || mime == "image/gif"
                 if (bytes.isEmpty() || bytes.size > maxBytes) {
-                    Toast.makeText(this, "फाइल खाली है या बहुत बड़ी है। छोटी फाइल चुनें।", Toast.LENGTH_LONG).show()
-                } else if (!(mime.startsWith("image/") || mime == "application/pdf" || mime == "text/plain" || mime == "video/mp4")) {
-                    Toast.makeText(this, "अभी फोटो, PDF, TXT और MP4 फाइल समर्थित हैं।", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "फाइल खाली है या 10 MB से बड़ी है। छोटी फाइल चुनें।", Toast.LENGTH_LONG).show()
+                } else if (!(supportedImage || mime == "text/plain")) {
+                    Toast.makeText(this, "अभी JPG, PNG, WEBP, GIF फोटो और TXT फाइल समर्थित हैं।", Toast.LENGTH_LONG).show()
                 } else {
                     selectedAttachment = Pair(bytes, mime)
                     addMessage("अटैचमेंट तैयार है (" + mime + ")। अब सवाल लिखकर Send दबाएँ।", false)
