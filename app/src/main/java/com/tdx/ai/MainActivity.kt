@@ -42,158 +42,173 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(0, 0, 0)
+        window.navigationBarColor = Color.rgb(0, 0, 0)
+        window.decorView.systemUiVisibility = 0
         tts = TextToSpeech(this, this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14, 8, 14, 10)
-            setBackgroundColor(Color.rgb(20, 20, 20))
+            setPadding(14, 8, 14, 8)
+            setBackgroundColor(Color.BLACK)
         }
-
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(2, 5, 2, 10)
+            setPadding(0, 8, 0, 12)
         }
-        val logo = ImageView(this).apply {
-            setImageResource(com.tdx.ai.R.drawable.tdx_logo)
-            contentDescription = "TD X AI logo"
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        header.addView(logo, LinearLayout.LayoutParams(34, 34).apply { setMargins(0, 0, 9, 0) })
-        val titleBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titleBox.addView(TextView(this).apply {
-            text = "TD X AI"
-            textSize = 19f
-            setTextColor(Color.WHITE)
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        })
-        titleBox.addView(TextView(this).apply {
-            text = "AI assistant"
-            textSize = 10f
-            setTextColor(Color.LTGRAY)
-        })
-        header.addView(titleBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(Button(this).apply {
-            text = "🧠"
-            contentDescription = "Brain model"
-            setOnClickListener { showBackendDialog() }
-        })
-        header.addView(Button(this).apply {
-            text = "⋯"
-            contentDescription = "More settings"
+        val menu = neonButton("☰", 22f).apply {
             setOnClickListener {
-                val items = arrayOf("Backend URL", "Web Search", "YouTube", "Reminder", "Clear chat")
+                val items = arrayOf("नई चैट", "Backend URL", "Web Search", "YouTube", "Reminder", "Clear chat")
                 AlertDialog.Builder(this@MainActivity).setItems(items) { _, which ->
                     when (which) {
-                        0 -> showBackendDialog()
-                        1 -> openWebSearch()
-                        2 -> openYouTubeSearch()
-                        3 -> showReminderDialog()
-                        4 -> confirmClearChat()
+                        0 -> confirmClearChat()
+                        1 -> showBackendDialog()
+                        2 -> openWebSearch()
+                        3 -> openYouTubeSearch()
+                        4 -> showReminderDialog()
+                        5 -> confirmClearChat()
                     }
                 }.show()
             }
+        }
+        header.addView(menu, LinearLayout.LayoutParams(46, 46))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(10, 0, 0, 0) }
+        brand.addView(TextView(this).apply {
+            text = "TDX AI"; textSize = 25f; setTextColor(Color.WHITE)
+            setTypeface(null, android.graphics.Typeface.BOLD)
         })
+        brand.addView(TextView(this).apply {
+            text = "THINK • CREATE • EXPLORE"; textSize = 9f
+            setTextColor(Color.rgb(0, 230, 75))
+        })
+        header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(neonButton("Gemini Auto ⌄", 12f).apply { setOnClickListener { showBackendDialog() } })
+        header.addView(neonButton("♛", 18f).apply {
+            setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("TDX AI").setMessage("TDX AI • आपका पर्सनल AI असिस्टेंट").setPositiveButton("ठीक है", null).show() }
+        }, LinearLayout.LayoutParams(46, 46).apply { setMargins(6, 0, 0, 0) })
         root.addView(header)
 
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(12, 18, 12, 18)
+            background = rounded(Color.rgb(5, 18, 9), 28f, Color.rgb(0, 220, 65), 2)
+        }
+        val robot = TextView(this).apply {
+            text = "🤖"; textSize = 76f; gravity = Gravity.CENTER
+        }
+        hero.addView(robot)
+        hero.addView(TextView(this).apply {
+            text = "Hi TDX User,"; textSize = 28f; gravity = Gravity.CENTER
+            setTextColor(Color.WHITE); setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        hero.addView(TextView(this).apply {
+            text = "Let's get into it  🚀"; textSize = 21f; gravity = Gravity.CENTER
+            setTextColor(Color.rgb(0, 235, 75)); setPadding(0, 2, 0, 4)
+        })
+        hero.addView(TextView(this).apply {
+            text = "Your AI Assistant • Always Here for You"; textSize = 12f
+            gravity = Gravity.CENTER; setTextColor(Color.LTGRAY)
+        })
+        root.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 2, 0, 12) })
+
+        val suggestions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(10, 10, 10, 10)
+            background = rounded(Color.rgb(10, 18, 14), 22f, Color.rgb(0, 130, 45), 1)
+        }
+        suggestions.addView(TextView(this).apply {
+            text = "★  Try these ideas"; textSize = 16f; setTextColor(Color.rgb(0, 240, 75))
+            setTypeface(null, android.graphics.Typeface.BOLD); setPadding(4, 0, 0, 8)
+        })
+        val rowOne = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        rowOne.addView(suggestionButton("💡  Designing my\nTDX logo", "Design a premium TDX AI logo"), LinearLayout.LayoutParams(0, 72, 1f).apply { setMargins(0, 0, 5, 0) })
+        rowOne.addView(suggestionButton("🔎  Predict my\nnext 5 searches", "Predict my next 5 searches"), LinearLayout.LayoutParams(0, 72, 1f).apply { setMargins(5, 0, 0, 0) })
+        suggestions.addView(rowOne)
+        val rowTwo = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 8, 0, 0) }
+        rowTwo.addView(suggestionButton("🎬  Titles and tags\nfor my edits", "Create titles and tags for my edits"), LinearLayout.LayoutParams(0, 72, 1f).apply { setMargins(0, 0, 5, 0) })
+        rowTwo.addView(suggestionButton("✨  More ideas", "Give me creative ideas"), LinearLayout.LayoutParams(0, 72, 1f).apply { setMargins(5, 0, 0, 0) })
+        suggestions.addView(rowTwo)
+        root.addView(suggestions)
+
+        val chatTask = neonButton("●  Chat Task     ›", 17f).apply {
+            setOnClickListener { input.setText("Help me plan and complete a task: "); input.setSelection(input.text.length) }
+        }
+        root.addView(chatTask, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 54).apply { setMargins(34, 12, 34, 10) })
+
         status = TextView(this).apply {
-            text = if (backendUrl().isBlank()) "Backend URL सेट करें" else "OpenAI से जुड़ने के लिए तैयार"
-            textSize = 11f
-            setTextColor(Color.LTGRAY)
-            setPadding(4, 0, 4, 8)
+            text = if (backendUrl().isBlank()) "●  Backend URL सेट करें" else "●  AI कनेक्शन तैयार"
+            textSize = 11f; gravity = Gravity.CENTER; setTextColor(Color.LTGRAY); setPadding(2, 0, 2, 6)
         }
         root.addView(status)
 
-        val robotPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(14, 10, 14, 10)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(31, 37, 48))
-                cornerRadius = 20f
-            }
-        }
-        robotFace = TextView(this).apply {
-            text = "🤖"
-            textSize = 42f
-            gravity = Gravity.CENTER
-            contentDescription = "TD X AI talking robot"
-        }
-        robotPanel.addView(robotFace, LinearLayout.LayoutParams(58, 58).apply { setMargins(0, 0, 12, 0) })
-        val robotText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        robotText.addView(TextView(this).apply {
-            text = "नमस्ते! मैं TD X AI हूँ"
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        })
-        robotStatus = TextView(this).apply {
-            text = "आपसे बात करने के लिए तैयार हूँ"
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
-        }
-        robotText.addView(robotStatus)
-        robotPanel.addView(robotText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(robotPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            setMargins(0, 2, 0, 8)
-        })
-
-        scroll = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            setPadding(0, 4, 0, 8)
-        }
-        chatLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 4, 0, 4)
-        }
+        scroll = ScrollView(this).apply { isFillViewport = false; clipToPadding = false; setPadding(0, 2, 0, 6) }
+        chatLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 4, 0, 4) }
         scroll.addView(chatLayout)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         val composer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(7, 5, 7, 5)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(43, 43, 43))
-                cornerRadius = 26f
-                setStroke(1, Color.rgb(75, 75, 75))
-            }
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(6, 4, 6, 4)
+            background = rounded(Color.rgb(18, 20, 20), 30f, Color.rgb(85, 95, 95), 1)
         }
-        composer.addView(Button(this).apply {
-            text = "+"
-            textSize = 23f
-            setPadding(3, 0, 3, 0)
-            minWidth = 42
-            setOnClickListener { pickAttachment() }
-        })
+        composer.addView(neonButton("+", 25f).apply { setOnClickListener { pickAttachment() } }, LinearLayout.LayoutParams(48, 48))
         input = EditText(this).apply {
-            hint = "Message TD X AI"
-            setHintTextColor(Color.LTGRAY)
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            setPadding(8, 8, 8, 8)
-            minHeight = 48
-            maxLines = 4
+            hint = "Message TDX AI"; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); textSize = 15f
+            setPadding(10, 8, 8, 8); minHeight = 48; maxLines = 4; background = null
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            background = null
         }
         composer.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        composer.addView(Button(this).apply {
-            text = "🎤"
-            contentDescription = "Voice input"
-            setOnClickListener { startVoice() }
-        })
-        composer.addView(Button(this).apply {
-            text = "↑"
-            textSize = 21f
-            contentDescription = "Send message"
-            setOnClickListener { sendMessage() }
-        })
+        composer.addView(neonButton("🎤", 19f).apply { setOnClickListener { startVoice() } }, LinearLayout.LayoutParams(46, 48))
+        composer.addView(neonButton("➤", 24f).apply { setOnClickListener { sendMessage() } }, LinearLayout.LayoutParams(48, 48))
         root.addView(composer)
+
+        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 7, 0, 0) }
+        footer.addView(navButton("⌂", "Home", true), LinearLayout.LayoutParams(0, 48, 1f))
+        footer.addView(navButton("◷", "History", false).apply { setOnClickListener { scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) } } }, LinearLayout.LayoutParams(0, 48, 1f))
+        footer.addView(navButton("▧", "Images", false).apply { setOnClickListener { input.setText("Create an image: "); input.setSelection(input.text.length) } }, LinearLayout.LayoutParams(0, 48, 1f))
+        footer.addView(navButton("⚙", "Settings", false).apply { setOnClickListener { showBackendDialog() } }, LinearLayout.LayoutParams(0, 48, 1f))
+        root.addView(footer)
         setContentView(root)
         restoreChatHistory()
+    }
+
+    private fun rounded(fill: Int, radius: Float, stroke: Int, width: Int): android.graphics.drawable.GradientDrawable {
+        return android.graphics.drawable.GradientDrawable().apply {
+            setColor(fill); cornerRadius = radius; setStroke(width, stroke)
+        }
+    }
+
+    private fun neonButton(label: String, size: Float): Button {
+        return Button(this).apply {
+            text = label; textSize = size; isAllCaps = false; setTextColor(Color.rgb(0, 240, 75))
+            background = rounded(Color.rgb(12, 18, 14), 24f, Color.rgb(0, 190, 55), 1)
+            minWidth = 0; minimumWidth = 0; setPadding(8, 2, 8, 2)
+        }
+    }
+
+    private fun suggestionButton(label: String, prompt: String): Button {
+        return Button(this).apply {
+            text = label; textSize = 13f; isAllCaps = false; setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            background = rounded(Color.rgb(23, 27, 26), 18f, Color.rgb(0, 145, 50), 1)
+            setPadding(12, 6, 8, 6); minWidth = 0; minimumWidth = 0
+            setOnClickListener { input.setText(prompt); input.setSelection(input.text.length) }
+        }
+    }
+
+    private fun navButton(symbol: String, label: String, selected: Boolean): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            addView(TextView(this@MainActivity).apply {
+                text = symbol; textSize = 22f; gravity = Gravity.CENTER
+                setTextColor(if (selected) Color.rgb(0, 240, 75) else Color.LTGRAY)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = label; textSize = 10f; gravity = Gravity.CENTER
+                setTextColor(if (selected) Color.rgb(0, 240, 75) else Color.LTGRAY)
+            })
+        }
     }
 
     private fun backendUrl(): String = prefs.getString("openai_backend_url", "") ?: ""
@@ -234,7 +249,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         requestInProgress = true
-        status.text = "TD X AI जवाब तैयार कर रहा है..."
+        status.text = "TDX AI जवाब तैयार कर रहा है..."
         val placeholder = addMessage("जवाब आ रहा है...", false)
         thread {
             try {
@@ -252,7 +267,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 saveChatHistory(history)
                 val messages = JSONArray()
                 messages.put(JSONObject().put("role", "system").put("content",
-                    "You are TD X AI, a capable, warm, practical AI assistant. Behave like a high-quality ChatGPT-style assistant: understand the user's actual goal, answer directly, reason carefully, and give complete, useful solutions rather than generic one-line replies. Reply in the language the user uses. If the user writes Roman Hindi/Hinglish, reply in simple natural Roman Hindi/Hinglish; if they use Devanagari Hindi, reply in Hindi. Keep explanations easy to follow and give numbered steps for technical tasks. Use the conversation history to resolve references such as 'this', 'that', and follow-up requests; do not ask the user to repeat information already present. Be patient and respectful, especially with beginners. Never claim you have opened an app, accessed an account, changed settings, deployed code, tested a device, or completed an action unless that action was actually performed and verified. Be transparent about limitations: you do not automatically have access to ChatGPT's private memory, live web search, phone files, or external accounts from this app. Do not invent facts, links, API keys, or results. For coding tasks, provide working, safe solutions and explain important setup requirements. For current facts that you cannot verify, say so clearly. Avoid unnecessary disclaimers and avoid repeatedly asking for confirmation when the request is already clear."))
+                    "You are TDX AI, a capable, warm, practical AI assistant. Behave like a high-quality ChatGPT-style assistant: understand the user's actual goal, answer directly, reason carefully, and give complete, useful solutions rather than generic one-line replies. Reply in the language the user uses. If the user writes Roman Hindi/Hinglish, reply in simple natural Roman Hindi/Hinglish; if they use Devanagari Hindi, reply in Hindi. Keep explanations easy to follow and give numbered steps for technical tasks. Use the conversation history to resolve references such as 'this', 'that', and follow-up requests; do not ask the user to repeat information already present. Be patient and respectful, especially with beginners. Never claim you have opened an app, accessed an account, changed settings, deployed code, tested a device, or completed an action unless that action was actually performed and verified. Be transparent about limitations: you do not automatically have access to ChatGPT's private memory, live web search, phone files, or external accounts from this app. Do not invent facts, links, API keys, or results. For coding tasks, provide working, safe solutions and explain important setup requirements. For current facts that you cannot verify, say so clearly. Avoid unnecessary disclaimers and avoid repeatedly asking for confirmation when the request is already clear."))
                 for (i in 0 until history.length()) {
                     val item = history.optJSONObject(i) ?: continue
                     val parts = item.optJSONArray("parts") ?: continue
@@ -355,7 +370,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setMessage("समय चुनें। चुने हुए समय पर फोन पर नोटिफिकेशन आएगा।")
             .setView(titleField)
             .setPositiveButton("समय चुनें") { _, _ ->
-                val reminderTitle = titleField.text.toString().trim().ifBlank { "TD X AI रिमाइंडर" }
+                val reminderTitle = titleField.text.toString().trim().ifBlank { "TDX AI रिमाइंडर" }
                 val now = Calendar.getInstance()
                 TimePickerDialog(this, { _, hour, minute ->
                     val trigger = Calendar.getInstance().apply {
@@ -385,9 +400,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val history = loadChatHistory()
         if (history.length() == 0) {
             val greeting = if (backendUrl().isBlank()) {
-                "नमस्ते! मैं TD X AI हूँ। बात शुरू करने के लिए ऊपर ⋯ दबाकर Backend URL सेट करें।"
+                "नमस्ते! मैं TDX AI हूँ। बात शुरू करने के लिए ऊपर ⋯ दबाकर Backend URL सेट करें।"
             } else {
-                "नमस्ते! मैं TD X AI हूँ। बताओ, आज क्या बात करें?"
+                "नमस्ते! मैं TDX AI हूँ। बताओ, आज क्या बात करें?"
             }
             addMessage(greeting, false)
             return
@@ -420,7 +435,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun confirmClearChat() {
         AlertDialog.Builder(this)
             .setTitle("बातचीत मिटाएँ?")
-            .setMessage("इस फोन में सेव हुई TD X AI चैट हिस्ट्री हट जाएगी।")
+            .setMessage("इस फोन में सेव हुई TDX AI चैट हिस्ट्री हट जाएगी।")
             .setPositiveButton("मिटाएँ") { _, _ ->
                 prefs.edit().remove("chat_history").apply()
                 chatLayout.removeAllViews()
