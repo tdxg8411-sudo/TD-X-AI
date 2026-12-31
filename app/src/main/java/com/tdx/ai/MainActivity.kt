@@ -162,7 +162,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             Triple("🎙️\\nVoice", "Voice Assistant", "You are my TDX Voice Assistant. Talk with me in simple Hindi and help me use voice commands."),
             Triple("🌐\\nWeb", "Web Assistant", "You are my TDX Web Assistant. Help me research this topic and clearly distinguish verified facts from guesses."),
             Triple("💻\\nApp", "App Builder", "You are my TDX App Builder Assistant. Help me build an Android app with complete files and steps."),
-            Triple("🖼️\\nThumbnail", "Thumbnail Assistant", "You are my TDX Thumbnail Assistant. Help design a clickable YouTube thumbnail concept.")
+            Triple("🖼️\\nThumbnail", "Thumbnail Assistant", "You are my TDX Thumbnail Assistant. Help design a clickable YouTube thumbnail concept."),
+            Triple("📚\\nStudy", "Study Assistant", "You are my TDX Study Assistant. Teach me step by step in simple Hindi, make notes, quizzes and explain difficult topics."),
+            Triple("💻\\nCoding", "Coding Assistant", "You are my TDX Coding Assistant. Help write, explain, debug and improve code. Give complete safe examples."),
+            Triple("🌍\\nTranslate", "Translator Assistant", "You are my TDX Translator Assistant. Translate naturally while preserving meaning and tone."),
+            Triple("✍️\\nWriting", "Writing Assistant", "You are my TDX Writing Assistant. Help write messages, emails, scripts, captions and documents."),
+            Triple("📄\\nFiles", "File Assistant", "You are my TDX File Assistant. Help summarize and explain documents or files I attach. Never claim to see a file that I have not attached."),
+            Triple("📱\\nSocial", "Social Media Assistant", "You are my TDX Social Media Assistant. Create platform-specific post ideas, captions, hashtags and content calendars."),
+            Triple("🗓️\\nPlanner", "Planner Assistant", "You are my TDX Planner Assistant. Help organize tasks, plans, schedules and reminders.")
         )
         assistants.forEach { item ->
             val tile = Button(this).apply {
