@@ -66,7 +66,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val menu = neonButton("☰", 22f).apply {
             setOnClickListener {
-                val items = arrayOf("नई चैट", "AI Assistants", "Live Voice Chat: " + if (liveVoiceEnabled) "ON" else "OFF", "AI Memory", "Backend URL", "AI Provider", "AI App Builder", "Video Creator", "Web Search", "YouTube", "Reminder", "Clear chat")
+                val items = arrayOf("नई चैट", "AI Assistants", "Live Voice Chat: " + if (liveVoiceEnabled) "ON" else "OFF", "AI Memory", "Backend URL", "AI Provider", "AI App Builder", "Video Creator", "Web Search", "YouTube", "Reminder", "Clear chat", "Voice Settings")
                 AlertDialog.Builder(this@MainActivity).setItems(items) { _, which ->
                     when (which) {
                         0 -> confirmClearChat()
@@ -86,6 +86,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         9 -> openYouTubeSearch()
                         10 -> showReminderDialog()
                         11 -> confirmClearChat()
+                        12 -> showVoiceSettingsDialog()
                     }
                 }.show()
             }
@@ -337,6 +338,85 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }.show()
     }
 
+    private fun showVoiceSettingsDialog() {
+        val languages = arrayOf("हिंदी", "English")
+        val languageValues = arrayOf("hi", "en")
+        val currentLanguage = prefs.getString("voice_language", "hi") ?: "hi"
+        val currentIndex = languageValues.indexOf(currentLanguage).coerceAtLeast(0)
+        val speed = SeekBar(this).apply {
+            max = 15
+            progress = (prefs.getFloat("voice_speed", 1.0f) * 10).toInt().coerceIn(5, 20) - 5
+        }
+        val autoSpeak = CheckBox(this).apply {
+            text = "हर AI जवाब अपने आप आवाज़ में सुनाएँ"
+            setTextColor(Color.WHITE)
+            isChecked = prefs.getBoolean("auto_speak", true)
+        }
+        val speedLabel = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            text = "आवाज़ की गति: " + String.format(Locale.ROOT, "%.1fx", prefs.getFloat("voice_speed", 1.0f))
+        }
+        speed.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                speedLabel.text = "आवाज़ की गति: " + String.format(Locale.ROOT, "%.1fx", (progress + 5) / 10f)
+            }
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) {}
+        })
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 4)
+            addView(TextView(this@MainActivity).apply {
+                text = "जवाब किस भाषा में बोलें?"
+                setTextColor(Color.WHITE)
+                textSize = 15f
+            })
+            val languageGroup = RadioGroup(this@MainActivity).apply {
+                orientation = RadioGroup.VERTICAL
+            }
+            languages.forEachIndexed { index, label ->
+                languageGroup.addView(RadioButton(this@MainActivity).apply {
+                    text = label
+                    setTextColor(Color.WHITE)
+                    id = 2000 + index
+                })
+            }
+            languageGroup.check(2000 + currentIndex)
+            addView(languageGroup)
+            addView(speedLabel)
+            addView(speed)
+            addView(autoSpeak)
+            tag = languageGroup
+        }
+        AlertDialog.Builder(this)
+            .setTitle("🔊 Clear Voice Settings")
+            .setView(panel)
+            .setPositiveButton("सेव करें") { _, _ ->
+                val group = panel.tag as RadioGroup
+                val selected = (group.checkedRadioButtonId - 2000).coerceIn(0, 1)
+                prefs.edit()
+                    .putString("voice_language", languageValues[selected])
+                    .putFloat("voice_speed", (speed.progress + 5) / 10f)
+                    .putBoolean("auto_speak", autoSpeak.isChecked)
+                    .apply()
+                applyVoiceSettings()
+                Toast.makeText(this, "Voice सेटिंग सेव हो गई", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("रद्द", null)
+            .show()
+    }
+
+    private fun applyVoiceSettings() {
+        val language = prefs.getString("voice_language", "hi") ?: "hi"
+        val locale = if (language == "en") Locale.US else Locale("hi", "IN")
+        val result = tts?.setLanguage(locale)
+        tts?.setSpeechRate(prefs.getFloat("voice_speed", 1.0f).coerceIn(0.5f, 2.0f))
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            Toast.makeText(this, "चुनी हुई भाषा की आवाज़ फोन में उपलब्ध नहीं है।", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showMemoryDialog() {
         val field = EditText(this).apply {
             hint = "उदाहरण: मुझे आसान हिंदी में जवाब पसंद हैं"
@@ -489,7 +569,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         requestInProgress = false
                         status.text = if (quotaError) "OpenAI usage limit • quota जाँचें" else "कनेक्शन में समस्या"
                         robotStatus.text = "Tumhara message mila hai"
-                        if (ttsReady) speakText(friendlyError)
+                        if (ttsReady && prefs.getBoolean("auto_speak", true)) speakText(friendlyError)
                     }
                 } else {
                     val answer = json.optJSONArray("choices")?.optJSONObject(0)
@@ -503,7 +583,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         placeholder.text = finalAnswer
                         requestInProgress = false
                         status.text = "ऑनलाइन • " + selectedProvider().uppercase(Locale.ROOT) + " • बातचीत सेव है"
-                        if (ttsReady) speakText(finalAnswer)
+                        if (ttsReady && prefs.getBoolean("auto_speak", true)) speakText(finalAnswer)
                     }
                 }
             } catch (e: Exception) {
@@ -708,8 +788,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onInit(statusCode: Int) {
         if (statusCode == TextToSpeech.SUCCESS) {
             ttsReady = true
-            tts?.language = Locale("hi", "IN")
-            tts?.setSpeechRate(1.0f)
+            applyVoiceSettings()
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     runOnUiThread {
