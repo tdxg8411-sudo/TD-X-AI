@@ -35,6 +35,8 @@ npx wrangler secret put GEMINI_API_KEY
 npx wrangler secret put ANTHROPIC_API_KEY
 ```
 
-Deploy the updated Worker after adding the secrets. In the app, set **Backend URL** to the Worker base URL. Provider calls use the same `POST /chat` endpoint.
+This repository includes `wrangler.toml`. From the repository root, install/use Wrangler and deploy with `npx wrangler deploy` after logging in with `npx wrangler login`. Add the secrets with `npx wrangler secret put OPENAI_API_KEY`, and the optional Gemini/Claude commands above, then deploy. In the app, set **Backend URL** to the Worker base URL. Provider calls use the same `POST /chat` endpoint.
+
+Do not set the optional `APP_ACCESS_TOKEN` secret yet: the current Android client does not send an authorization token, so enabling that secret would make every app request fail with HTTP 401. The endpoint currently relies on provider-side keys plus Cloudflare rate limiting; configure rate limits before public distribution.
 
 **Important:** AI API usage may incur charges. Configure provider billing limits and Cloudflare rate limiting before sharing the Worker publicly. The AI Council makes multiple API calls per request.
