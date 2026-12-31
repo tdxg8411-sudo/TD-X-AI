@@ -37,11 +37,11 @@ async function gemini(messages, env, webSearch = false) {
   const grounding = candidate?.groundingMetadata;
   const sources = (grounding?.groundingChunks || []).map(x => x.web).filter(x => x?.uri);
   if (sources.length) {
-    answer += "\\n\\nस्रोत (Google Search):\\n" +
-      sources.slice(0, 8).map((x, i) => (i + 1) + ". " + (x.title || x.uri) + " — " + x.uri).join("\\n");
+    answer += "\n\nस्रोत (Google Search):\n" +
+      sources.slice(0, 8).map((x, i) => (i + 1) + ". " + (x.title || x.uri) + " — " + x.uri).join("\n");
   }
   const suggestions = grounding?.webSearchQueries || [];
-  if (suggestions.length) answer += "\\n\\nखोज सुझाव: " + suggestions.join(" • ");
+  if (suggestions.length) answer += "\n\nखोज सुझाव: " + suggestions.join(" • ");
   return answer;
 }
 
