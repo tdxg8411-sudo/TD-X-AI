@@ -59,15 +59,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val menu = neonButton("☰", 22f).apply {
             setOnClickListener {
-                val items = arrayOf("नई चैट", "Backend URL", "Web Search", "YouTube", "Reminder", "Clear chat")
+                val items = arrayOf("नई चैट", "Backend URL", "AI Provider", "Web Search", "YouTube", "Reminder", "Clear chat")
                 AlertDialog.Builder(this@MainActivity).setItems(items) { _, which ->
                     when (which) {
                         0 -> confirmClearChat()
                         1 -> showBackendDialog()
-                        2 -> openWebSearch()
-                        3 -> openYouTubeSearch()
-                        4 -> showReminderDialog()
-                        5 -> confirmClearChat()
+                        2 -> showProviderDialog()
+                        3 -> openWebSearch()
+                        4 -> openYouTubeSearch()
+                        5 -> showReminderDialog()
+                        6 -> confirmClearChat()
                     }
                 }.show()
             }
@@ -217,6 +218,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun backendUrl(): String = prefs.getString("openai_backend_url", "") ?: ""
+    private fun selectedProvider(): String = prefs.getString("ai_provider", "openai") ?: "openai"
+
+    private fun showProviderDialog() {
+        val labels = arrayOf("OpenAI / ChatGPT", "Google Gemini", "Anthropic Claude", "AI Council (2+ AI)")
+        val values = arrayOf("openai", "gemini", "claude", "council")
+        val selected = values.indexOf(selectedProvider()).coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("TDX AI Provider")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                prefs.edit().putString("ai_provider", values[which]).apply()
+                status.text = "AI Provider: " + labels[which]
+                Toast.makeText(this, labels[which] + " चुना गया", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }.setNegativeButton("रद्द", null).show()
+    }
 
     private fun showBackendDialog() {
         val field = EditText(this).apply {
@@ -294,7 +309,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         }
                     }
                 }
-                val body = JSONObject().put("messages", messages)
+                val body = JSONObject().put("messages", messages).put("provider", selectedProvider())
                 OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -333,7 +348,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     runOnUiThread {
                         placeholder.text = finalAnswer
                         requestInProgress = false
-                        status.text = "ऑनलाइन • " + "OpenAI" + " • बातचीत सेव है"
+                        status.text = "ऑनलाइन • " + selectedProvider().uppercase(Locale.ROOT) + " • बातचीत सेव है"
                         if (ttsReady) {
                             robotStatus.text = "🔊 बोल रहा हूँ..."
                             tts?.speak(finalAnswer, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply")
