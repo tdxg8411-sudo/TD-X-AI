@@ -95,10 +95,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(12, 18, 12, 18)
             background = rounded(Color.rgb(5, 18, 9), 28f, Color.rgb(0, 220, 65), 2)
         }
-        val robot = TextView(this).apply {
+        robotFace = TextView(this).apply {
             text = "🤖"; textSize = 76f; gravity = Gravity.CENTER
         }
-        hero.addView(robot)
+        hero.addView(robotFace)
+        robotStatus = TextView(this).apply {
+            text = "आपसे बात करने के लिए तैयार हूँ"; textSize = 12f
+            gravity = Gravity.CENTER; setTextColor(Color.LTGRAY); setPadding(0, 4, 0, 0)
+        }
+        hero.addView(robotStatus)
         hero.addView(TextView(this).apply {
             text = "Hi TDX User,"; textSize = 28f; gravity = Gravity.CENTER
             setTextColor(Color.WHITE); setTypeface(null, android.graphics.Typeface.BOLD)
