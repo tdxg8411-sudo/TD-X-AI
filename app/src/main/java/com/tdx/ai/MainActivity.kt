@@ -460,7 +460,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun pinHash(pin: String, salt: ByteArray): String {
         val spec = PBEKeySpec(pin.toCharArray(), salt, 120000, 256)
-        val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded
         spec.clearPassword()
         return android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
     }
@@ -491,44 +491,58 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun showAppLockDialog() {
         val enabled = prefs.getBoolean("pin_lock_enabled", false)
-        val pin = EditText(this).apply {
-            hint = if (enabled) "मौजूदा PIN या नया PIN" else "नया 4-8 अंकों का PIN"
+        val oldPin = EditText(this).apply {
+            hint = "मौजूदा PIN"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            visibility = if (enabled) View.VISIBLE else View.GONE
+        }
+        val newPin = EditText(this).apply {
+            hint = "नया 4-8 अंकों का PIN"
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         }
         val confirm = EditText(this).apply {
-            hint = "PIN दोबारा लिखें"
+            hint = "नया PIN दोबारा लिखें"
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 8, 24, 4)
-            addView(pin); addView(confirm)
+            if (enabled) addView(oldPin)
+            addView(newPin)
+            addView(confirm)
         }
-        AlertDialog.Builder(this).setTitle(if (enabled) "PIN बदलें / लॉक बंद करें" else "TDX AI App Lock")
+        AlertDialog.Builder(this).setTitle(if (enabled) "PIN बदलें" else "TDX AI App Lock")
             .setMessage("PIN इसी फोन में सुरक्षित hash के रूप में सेव होगा।")
             .setView(panel)
             .setPositiveButton(if (enabled) "PIN बदलें" else "लॉक चालू करें") { _, _ ->
-                val p = pin.text.toString()
+                val p = newPin.text.toString()
                 val c = confirm.text.toString()
-                if (p.length !in 4..8 || p.any { !it.isDigit() } || p != c) {
+                val salt = try { android.util.Base64.decode(prefs.getString("pin_salt", "") ?: "", android.util.Base64.DEFAULT) } catch (_: Exception) { byteArrayOf() }
+                val oldValid = !enabled || try {
+                    salt.isNotEmpty() && pinHash(oldPin.text.toString(), salt) == prefs.getString("pin_hash", "")
+                } catch (_: Exception) { false }
+                if (!oldValid) {
+                    Toast.makeText(this, "मौजूदा PIN गलत है।", Toast.LENGTH_LONG).show()
+                } else if (p.length !in 4..8 || p.any { !it.isDigit() } || p != c) {
                     Toast.makeText(this, "दोनों जगह एक जैसा 4-8 अंकों का PIN डालें।", Toast.LENGTH_LONG).show()
                 } else {
-                    val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+                    val freshSalt = ByteArray(16).also { SecureRandom().nextBytes(it) }
                     prefs.edit()
-                        .putString("pin_salt", android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP))
-                        .putString("pin_hash", pinHash(p, salt))
+                        .putString("pin_salt", android.util.Base64.encodeToString(freshSalt, android.util.Base64.NO_WRAP))
+                        .putString("pin_hash", pinHash(p, freshSalt))
                         .putBoolean("pin_lock_enabled", true).apply()
-                    Toast.makeText(this, "App Lock चालू हो गया। अगली बार PIN माँगा जाएगा।", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "App Lock सेव हो गया।", Toast.LENGTH_LONG).show()
                 }
             }
             .setNeutralButton(if (enabled) "लॉक बंद करें" else "बाद में", if (enabled) { _, _ ->
                 val check = EditText(this).apply {
-                    hint = "मौजूदा PIN"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                    hint = "मौजूदा PIN"
+                    inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
                 }
                 AlertDialog.Builder(this).setTitle("लॉक बंद करने के लिए PIN")
                     .setView(check).setPositiveButton("बंद करें") { _, _ ->
-                        val salt = android.util.Base64.decode(prefs.getString("pin_salt", "") ?: "", android.util.Base64.DEFAULT)
-                        val valid = try { pinHash(check.text.toString(), salt) == prefs.getString("pin_hash", "") } catch (_: Exception) { false }
+                        val salt = try { android.util.Base64.decode(prefs.getString("pin_salt", "") ?: "", android.util.Base64.DEFAULT) } catch (_: Exception) { byteArrayOf() }
+                        val valid = try { salt.isNotEmpty() && pinHash(check.text.toString(), salt) == prefs.getString("pin_hash", "") } catch (_: Exception) { false }
                         if (valid) {
                             prefs.edit().putBoolean("pin_lock_enabled", false).remove("pin_hash").remove("pin_salt").apply()
                             Toast.makeText(this, "App Lock बंद हो गया।", Toast.LENGTH_SHORT).show()
