@@ -177,11 +177,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         assistants.forEach { item ->
             val tile = Button(this).apply {
                 text = item.first
-                textSize = 12f
+                textSize = 17f
                 isAllCaps = false
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
-                background = rounded(Color.rgb(19, 24, 48), 16f, Color.rgb(85, 95, 230), 1)
+                setPadding(6, 6, 6, 6)
+                background = rounded(Color.rgb(19, 24, 48), 18f, Color.rgb(85, 95, 230), 1)
                 minWidth = 0; minimumWidth = 0
                 setPadding(7, 5, 7, 5)
                 setOnClickListener {
@@ -191,7 +192,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     Toast.makeText(this@MainActivity, item.second + " चुना गया", Toast.LENGTH_SHORT).show()
                 }
             }
-            assistantRow.addView(tile, LinearLayout.LayoutParams(104, 68).apply { setMargins(0, 0, 7, 0) })
+            assistantRow.addView(tile, LinearLayout.LayoutParams(126, 88).apply { setMargins(0, 0, 9, 0) })
         }
         assistantScroller.addView(assistantRow)
         assistantSection.addView(assistantScroller)
