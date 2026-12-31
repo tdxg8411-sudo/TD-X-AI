@@ -55,12 +55,23 @@ export default {
   async fetch(request, env) {
     const headers = {
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Content-Type": "application/json"
     };
     if (request.method === "OPTIONS") return new Response(null, { headers });
     const url = new URL(request.url);
+    if (url.pathname === "/health" && request.method === "GET") {
+      return json({
+        ok: true,
+        service: "TDX AI Backend",
+        providers: {
+          openai: Boolean(env.OPENAI_API_KEY),
+          gemini: Boolean(env.GEMINI_API_KEY),
+          claude: Boolean(env.ANTHROPIC_API_KEY)
+        }
+      }, 200, headers);
+    }
     if (url.pathname !== "/chat" || request.method !== "POST") return json({ error: "Not found" }, 404, headers);
     if (env.APP_ACCESS_TOKEN && request.headers.get("Authorization") !== "Bearer " + env.APP_ACCESS_TOKEN) {
       return json({ error: "Unauthorized" }, 401, headers);
