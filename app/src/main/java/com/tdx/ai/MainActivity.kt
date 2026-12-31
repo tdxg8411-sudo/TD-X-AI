@@ -43,6 +43,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var ttsReady = false
     private var requestInProgress = false
     private var liveVoiceEnabled = false
+    private var webSearchNext = false
     private var selectedAttachment: Pair<ByteArray, String>? = null
     private val prefs by lazy { getSharedPreferences("tdx_ai_settings", Context.MODE_PRIVATE) }
 
@@ -601,8 +602,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }.setNegativeButton("Cancel", null).show()
     }
 
-    private fun sendMessage() {
-        val message = input.text.toString().trim()
+    private fun sendMessage(webSearch: Boolean = webSearchNext) {
+        val rawMessage = input.text.toString().trim()
+        val message = rawMessage.removePrefix("वेब पर खोजें:").trim()
+        webSearchNext = false
         if (message.isEmpty() && selectedAttachment == null) return
         if (requestInProgress) {
             Toast.makeText(this, "पहले मौजूदा जवाब पूरा होने दें।", Toast.LENGTH_SHORT).show()
@@ -665,7 +668,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         }
                     }
                 }
-                val body = JSONObject().put("messages", messages).put("provider", selectedProvider())
+                val body = JSONObject().put("messages", messages)
+                    .put("provider", if (webSearch) "gemini" else selectedProvider())
+                    .put("webSearch", webSearch)
                 OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -725,8 +730,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun openWebSearch() {
-        val query = input.text.toString().trim().ifBlank { "आज की मुख्य खबरें" }
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))))
+        webSearchNext = true
+        input.setText("वेब पर खोजें: ")
+        input.setSelection(input.text.length)
+        input.requestFocus()
+        Toast.makeText(this, "अपना सवाल लिखें — TDX AI इंटरनेट से खोजकर जवाब देगा।", Toast.LENGTH_LONG).show()
     }
 
     private fun openYouTubeSearch() {
