@@ -82,7 +82,7 @@ export default {
           ["Gemini", env.GEMINI_API_KEY, () => gemini(body.messages, env)],
           ["Claude", env.ANTHROPIC_API_KEY, () => claude(body.messages, env)]
         ].filter(item => item[1]);
-        if (available.length < 2) return json({ error: { message: "AI Council के लिए कम-से-कम दो provider keys सेट करें: OPENAI_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY." } }, 503, headers);
+        if (available.length < 2 || !env.OPENAI_API_KEY) return json({ error: { message: "AI Council के लिए OPENAI_API_KEY (final summary) और कम-से-कम एक अन्य provider key सेट करें: GEMINI_API_KEY या ANTHROPIC_API_KEY." } }, 503, headers);
         const results = await Promise.all(available.map(async ([name, , fn]) => {
           try { return { name, answer: await fn() }; }
           catch (e) { return { name, answer: "Provider error: " + e.message }; }
