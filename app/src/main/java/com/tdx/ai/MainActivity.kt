@@ -49,13 +49,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14, 8, 14, 8)
+            setPadding(10, 4, 10, 4)
             setBackgroundColor(Color.BLACK)
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 8, 0, 12)
+            setPadding(0, 3, 0, 6)
         }
         val menu = neonButton("☰", 22f).apply {
             setOnClickListener {
@@ -77,7 +77,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         header.addView(menu, LinearLayout.LayoutParams(46, 46))
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(10, 0, 0, 0) }
         brand.addView(TextView(this).apply {
-            text = "TDX AI"; textSize = 25f; setTextColor(Color.WHITE)
+            text = "TDX AI"; textSize = 21f; setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
         brand.addView(TextView(this).apply {
@@ -94,11 +94,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(12, 18, 12, 18)
+            setPadding(8, 8, 8, 8)
             background = rounded(Color.rgb(5, 18, 9), 28f, Color.rgb(0, 220, 65), 2)
         }
         robotFace = TextView(this).apply {
-            text = "🤖"; textSize = 76f; gravity = Gravity.CENTER
+            text = "🤖"; textSize = 48f; gravity = Gravity.CENTER
         }
         hero.addView(robotFace)
         robotStatus = TextView(this).apply {
@@ -107,42 +107,42 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         hero.addView(robotStatus)
         hero.addView(TextView(this).apply {
-            text = "Hi TDX User,"; textSize = 28f; gravity = Gravity.CENTER
+            text = "Hi TDX User,"; textSize = 16f; gravity = Gravity.CENTER
             setTextColor(Color.WHITE); setTypeface(null, android.graphics.Typeface.BOLD)
         })
         hero.addView(TextView(this).apply {
-            text = "Let's get into it  🚀"; textSize = 21f; gravity = Gravity.CENTER
+            text = "Let's get into it  🚀"; textSize = 16f; gravity = Gravity.CENTER
             setTextColor(Color.rgb(0, 235, 75)); setPadding(0, 2, 0, 4)
         })
         hero.addView(TextView(this).apply {
             text = "Your AI Assistant • Always Here for You"; textSize = 12f
             gravity = Gravity.CENTER; setTextColor(Color.LTGRAY)
         })
-        root.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 2, 0, 12) })
+        root.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 1, 0, 6) })
 
         val suggestions = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(10, 10, 10, 10)
+            setPadding(7, 6, 7, 6)
             background = rounded(Color.rgb(10, 18, 14), 22f, Color.rgb(0, 130, 45), 1)
         }
         suggestions.addView(TextView(this).apply {
-            text = "★  Try these ideas"; textSize = 16f; setTextColor(Color.rgb(0, 240, 75))
+            text = "★  Try these ideas"; textSize = 13f; setTextColor(Color.rgb(0, 240, 75))
             setTypeface(null, android.graphics.Typeface.BOLD); setPadding(4, 0, 0, 8)
         })
         val rowOne = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        rowOne.addView(suggestionButton("💡  Designing my\nTDX logo", "Design a premium TDX AI logo"), LinearLayout.LayoutParams(0, 72, 1f).apply { setMargins(0, 0, 5, 0) })
-        rowOne.addView(suggestionButton("🔎  Predict my\nnext 5 searches", "Predict my next 5 searches"), LinearLayout.LayoutParams(0, 72, 1f).apply { setMargins(5, 0, 0, 0) })
+        rowOne.addView(suggestionButton("💡  Designing my\nTDX logo", "Design a premium TDX AI logo"), LinearLayout.LayoutParams(0, 54, 1f).apply { setMargins(0, 0, 5, 0) })
+        rowOne.addView(suggestionButton("🔎  Predict my\nnext 5 searches", "Predict my next 5 searches"), LinearLayout.LayoutParams(0, 54, 1f).apply { setMargins(5, 0, 0, 0) })
         suggestions.addView(rowOne)
         val rowTwo = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 8, 0, 0) }
-        rowTwo.addView(suggestionButton("🎬  Titles and tags\nfor my edits", "Create titles and tags for my edits"), LinearLayout.LayoutParams(0, 72, 1f).apply { setMargins(0, 0, 5, 0) })
-        rowTwo.addView(suggestionButton("✨  More ideas", "Give me creative ideas"), LinearLayout.LayoutParams(0, 72, 1f).apply { setMargins(5, 0, 0, 0) })
+        rowTwo.addView(suggestionButton("🎬  Titles and tags\nfor my edits", "Create titles and tags for my edits"), LinearLayout.LayoutParams(0, 54, 1f).apply { setMargins(0, 0, 5, 0) })
+        rowTwo.addView(suggestionButton("✨  More ideas", "Give me creative ideas"), LinearLayout.LayoutParams(0, 54, 1f).apply { setMargins(5, 0, 0, 0) })
         suggestions.addView(rowTwo)
         root.addView(suggestions)
 
         val chatTask = neonButton("●  Chat Task     ›", 17f).apply {
             setOnClickListener { input.setText("Help me plan and complete a task: "); input.setSelection(input.text.length) }
         }
-        root.addView(chatTask, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 54).apply { setMargins(34, 12, 34, 10) })
+        root.addView(chatTask, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 42).apply { setMargins(48, 5, 48, 5) })
 
         status = TextView(this).apply {
             text = if (backendUrl().isBlank()) "●  Backend URL सेट करें" else "●  AI कनेक्शन तैयार"
@@ -156,25 +156,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         val composer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(6, 4, 6, 4)
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(4, 2, 4, 2)
             background = rounded(Color.rgb(18, 20, 20), 30f, Color.rgb(85, 95, 95), 1)
         }
-        composer.addView(neonButton("+", 25f).apply { setOnClickListener { pickAttachment() } }, LinearLayout.LayoutParams(48, 48))
+        composer.addView(neonButton("+", 25f).apply { setOnClickListener { pickAttachment() } }, LinearLayout.LayoutParams(40, 40))
         input = EditText(this).apply {
             hint = "Message TDX AI"; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); textSize = 15f
             setPadding(10, 8, 8, 8); minHeight = 48; maxLines = 4; background = null
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
         composer.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        composer.addView(neonButton("🎤", 19f).apply { setOnClickListener { startVoice() } }, LinearLayout.LayoutParams(46, 48))
-        composer.addView(neonButton("➤", 24f).apply { setOnClickListener { sendMessage() } }, LinearLayout.LayoutParams(48, 48))
+        composer.addView(neonButton("🎤", 19f).apply { setOnClickListener { startVoice() } }, LinearLayout.LayoutParams(40, 40))
+        composer.addView(neonButton("➤", 24f).apply { setOnClickListener { sendMessage() } }, LinearLayout.LayoutParams(40, 40))
         root.addView(composer)
 
-        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 7, 0, 0) }
-        footer.addView(navButton("⌂", "Home", true), LinearLayout.LayoutParams(0, 48, 1f))
-        footer.addView(navButton("◷", "History", false).apply { setOnClickListener { scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) } } }, LinearLayout.LayoutParams(0, 48, 1f))
-        footer.addView(navButton("▧", "Images", false).apply { setOnClickListener { input.setText("Create an image: "); input.setSelection(input.text.length) } }, LinearLayout.LayoutParams(0, 48, 1f))
-        footer.addView(navButton("⚙", "Settings", false).apply { setOnClickListener { showBackendDialog() } }, LinearLayout.LayoutParams(0, 48, 1f))
+        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 3, 0, 0) }
+        footer.addView(navButton("⌂", "Home", true), LinearLayout.LayoutParams(0, 40, 1f))
+        footer.addView(navButton("◷", "History", false).apply { setOnClickListener { scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) } } }, LinearLayout.LayoutParams(0, 40, 1f))
+        footer.addView(navButton("▧", "Images", false).apply { setOnClickListener { input.setText("Create an image: "); input.setSelection(input.text.length) } }, LinearLayout.LayoutParams(0, 40, 1f))
+        footer.addView(navButton("⚙", "Settings", false).apply { setOnClickListener { showBackendDialog() } }, LinearLayout.LayoutParams(0, 40, 1f))
         root.addView(footer)
         setContentView(root)
         restoreChatHistory()
@@ -196,7 +196,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun suggestionButton(label: String, prompt: String): Button {
         return Button(this).apply {
-            text = label; textSize = 13f; isAllCaps = false; setTextColor(Color.WHITE)
+            text = label; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
             background = rounded(Color.rgb(23, 27, 26), 18f, Color.rgb(0, 145, 50), 1)
             setPadding(12, 6, 8, 6); minWidth = 0; minimumWidth = 0
