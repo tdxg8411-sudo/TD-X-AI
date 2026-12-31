@@ -122,6 +122,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER; setTextColor(Color.LTGRAY)
         })
         root.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 1, 0, 6) })
+        hero.visibility = View.GONE
 
         val suggestions = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -141,6 +142,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         rowTwo.addView(suggestionButton("✨  More ideas", "Give me creative ideas"), LinearLayout.LayoutParams(0, 54, 1f).apply { setMargins(5, 0, 0, 0) })
         suggestions.addView(rowTwo)
         root.addView(suggestions)
+        suggestions.visibility = View.GONE
 
         val assistantSection = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -197,11 +199,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         assistantScroller.addView(assistantRow)
         assistantSection.addView(assistantScroller)
         root.addView(assistantSection, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 5, 0, 2) })
+        assistantSection.visibility = View.GONE
 
         val chatTask = neonButton("●  Chat Task     ›", 20f).apply {
             setOnClickListener { input.setText("Help me plan and complete a task: "); input.setSelection(input.text.length) }
         }
         root.addView(chatTask, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 54).apply { setMargins(28, 6, 28, 6) })
+        chatTask.visibility = View.GONE
 
         status = TextView(this).apply {
             text = if (backendUrl().isBlank()) "●  Backend URL सेट करें" else "●  AI कनेक्शन तैयार"
