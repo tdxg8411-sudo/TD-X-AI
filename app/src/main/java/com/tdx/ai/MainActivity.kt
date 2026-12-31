@@ -139,10 +139,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         suggestions.addView(rowTwo)
         root.addView(suggestions)
 
-        val chatTask = neonButton("●  Chat Task     ›", 17f).apply {
+        val chatTask = neonButton("●  Chat Task     ›", 20f).apply {
             setOnClickListener { input.setText("Help me plan and complete a task: "); input.setSelection(input.text.length) }
         }
-        root.addView(chatTask, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 42).apply { setMargins(48, 5, 48, 5) })
+        root.addView(chatTask, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 54).apply { setMargins(28, 6, 28, 6) })
 
         status = TextView(this).apply {
             text = if (backendUrl().isBlank()) "●  Backend URL सेट करें" else "●  AI कनेक्शन तैयार"
