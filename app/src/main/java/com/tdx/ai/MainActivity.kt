@@ -64,17 +64,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val menu = neonButton("☰", 22f).apply {
             setOnClickListener {
-                val items = arrayOf("नई चैट", "Backend URL", "AI Provider", "AI App Builder", "Web Search", "YouTube", "Reminder", "Clear chat")
+                val items = arrayOf("नई चैट", "AI Assistants", "Backend URL", "AI Provider", "AI App Builder", "Web Search", "YouTube", "Reminder", "Clear chat")
                 AlertDialog.Builder(this@MainActivity).setItems(items) { _, which ->
                     when (which) {
                         0 -> confirmClearChat()
-                        1 -> showBackendDialog()
-                        2 -> showProviderDialog()
-                        3 -> startAppBuilder()
-                        4 -> openWebSearch()
-                        5 -> openYouTubeSearch()
-                        6 -> showReminderDialog()
-                        7 -> confirmClearChat()
+                        1 -> showAssistantDialog()
+                        2 -> showBackendDialog()
+                        3 -> showProviderDialog()
+                        4 -> startAppBuilder()
+                        5 -> openWebSearch()
+                        6 -> openYouTubeSearch()
+                        7 -> showReminderDialog()
+                        8 -> confirmClearChat()
                     }
                 }.show()
             }
@@ -290,6 +291,40 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         "claude" -> "Claude"
         "council" -> "AI Council"
         else -> "ChatGPT"
+    }
+
+    private fun showAssistantDialog() {
+        val names = arrayOf(
+            "Chat Assistant", "Video Editor Assistant", "YouTube Assistant",
+            "Image Assistant", "Voice / Jarvis Assistant", "Web Assistant",
+            "App Builder", "Thumbnail Assistant", "Study Assistant",
+            "Coding Assistant", "Translator Assistant", "Writing Assistant",
+            "File Assistant", "Social Media Assistant", "Planner Assistant"
+        )
+        val prompts = arrayOf(
+            "You are my TDX Chat Assistant. Help me with any topic.",
+            "You are my TDX Video Editor Assistant. Help me edit my selected video step by step.",
+            "You are my TDX YouTube Assistant. Help create titles, descriptions, tags and thumbnail ideas.",
+            "You are my TDX Image Assistant. Help me create image prompts and concepts.",
+            "You are my TDX Voice Assistant like Jarvis. Talk with me in simple Hindi and guide me using voice commands.",
+            "You are my TDX Web Assistant. Help research topics and distinguish verified facts from guesses.",
+            "You are my TDX App Builder Assistant. Help me build Android apps with complete files and steps.",
+            "You are my TDX Thumbnail Assistant. Help design clickable YouTube thumbnails.",
+            "You are my TDX Study Assistant. Teach me step by step in simple Hindi.",
+            "You are my TDX Coding Assistant. Help write, explain and debug code.",
+            "You are my TDX Translator Assistant. Translate naturally while preserving meaning.",
+            "You are my TDX Writing Assistant. Help write messages, scripts and documents.",
+            "You are my TDX File Assistant. Explain files I attach.",
+            "You are my TDX Social Media Assistant. Create captions, hashtags and content plans.",
+            "You are my TDX Planner Assistant. Organize tasks, schedules and reminders."
+        )
+        AlertDialog.Builder(this).setTitle("TDX AI Assistants")
+            .setItems(names) { _, which ->
+                input.setText(prompts[which] + "\\n\\nMy request: ")
+                input.setSelection(input.text.length)
+                input.requestFocus()
+                Toast.makeText(this, names[which] + " चुना गया", Toast.LENGTH_SHORT).show()
+            }.show()
     }
 
     private fun startAppBuilder() {
@@ -605,6 +640,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (requestCode == 100 && resultCode == RESULT_OK) {
             val result = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             input.setText(result?.firstOrNull() ?: "")
+            if (input.text.isNotBlank()) sendMessage()
         } else if (requestCode == 101 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             try {
