@@ -106,7 +106,18 @@ export default {
         answer = await openAI(synthesisMessages, env);
       } else {
         if (!call) return json({ error: { message: "Unsupported provider. Use openai, gemini, claude, or council." } }, 400, headers);
-        answer = await call();
+        try {
+          answer = await call();
+        } catch (providerError) {
+          const message = String(providerError?.message || "");
+          const isOpenAICreditError = provider === "openai" &&
+            /credit|billing|quota|insufficient_quota|exceeded your current quota/i.test(message);
+          if (isOpenAICreditError && env.GEMINI_API_KEY) {
+            answer = await gemini(body.messages, env);
+          } else {
+            throw providerError;
+          }
+        }
       }
       return json({ choices: [{ message: { role: "assistant", content: answer } }] }, 200, headers);
     } catch (e) {
