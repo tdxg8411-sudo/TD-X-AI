@@ -42,6 +42,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (prefs.getString("ai_provider", null) == "openai") {
+            prefs.edit().putString("ai_provider", "gemini").apply()
+        }
         window.statusBarColor = Color.rgb(0, 0, 0)
         window.navigationBarColor = Color.rgb(0, 0, 0)
         window.decorView.systemUiVisibility = 0
