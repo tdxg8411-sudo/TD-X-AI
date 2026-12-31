@@ -85,7 +85,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(Color.rgb(0, 230, 75))
         })
         header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(neonButton("Gemini Auto ⌄", 12f).apply { setOnClickListener { showBackendDialog() } })
+        header.addView(neonButton(providerLabel() + " ⌄", 12f).apply { setOnClickListener { showProviderDialog() } })
         header.addView(neonButton("♛", 18f).apply {
             setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("TDX AI").setMessage("TDX AI • आपका पर्सनल AI असिस्टेंट").setPositiveButton("ठीक है", null).show() }
         }, LinearLayout.LayoutParams(46, 46).apply { setMargins(6, 0, 0, 0) })
@@ -220,6 +220,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun backendUrl(): String = prefs.getString("openai_backend_url", "") ?: ""
     private fun selectedProvider(): String = prefs.getString("ai_provider", "openai") ?: "openai"
+
+    private fun providerLabel(): String = when (selectedProvider()) {
+        "gemini" -> "Gemini"
+        "claude" -> "Claude"
+        "council" -> "AI Council"
+        else -> "ChatGPT"
+    }
 
     private fun startAppBuilder() {
         input.setText("TDX AI App Builder mode: Help me create a complete Android app. First ask only the essential app requirements, then provide a clear project structure and complete Kotlin/Gradle/Manifest files, explain how to build an APK, and never claim the APK is built unless it is actually built. My app idea: ")
