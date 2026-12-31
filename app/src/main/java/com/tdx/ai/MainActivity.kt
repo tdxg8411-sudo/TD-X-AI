@@ -274,7 +274,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun backendUrl(): String = prefs.getString("openai_backend_url", "https://td-x-ai-openai.tdxg8411.workers.dev") ?: "https://td-x-ai-openai.tdxg8411.workers.dev"
-    private fun selectedProvider(): String = prefs.getString("ai_provider", "openai") ?: "openai"
+    private fun selectedProvider(): String = prefs.getString("ai_provider", "gemini") ?: "gemini"
 
     private fun providerLabel(): String = when (selectedProvider()) {
         "gemini" -> "Gemini"
@@ -309,8 +309,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setText(backendUrl())
         }
-        AlertDialog.Builder(this).setTitle("OpenAI Backend URL")
-            .setMessage("OpenAI API Key सुरक्षित Backend में रहेगी, फोन या APK में नहीं।")
+        AlertDialog.Builder(this).setTitle("TDX AI Backend URL")
+            .setMessage("AI API Keys सुरक्षित Backend में रहेंगी, फोन या APK में नहीं।")
             .setView(field)
             .setPositiveButton("Save") { _, _ ->
                 val value = field.text.toString().trim().trimEnd('/')
