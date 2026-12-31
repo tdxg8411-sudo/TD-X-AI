@@ -9,6 +9,10 @@ import android.net.Uri
 import android.util.Base64
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
+import android.os.Handler
+import android.os.Looper
 import android.content.Intent
 import android.widget.*
 import android.graphics.Color
@@ -44,6 +48,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var requestInProgress = false
     private var liveVoiceEnabled = false
     private var webSearchNext = false
+    private var wakeWordEnabled = false
+    private var wakeRecognizer: SpeechRecognizer? = null
+    private var wakeListening = false
     private var selectedAttachment: Pair<ByteArray, String>? = null
     private val prefs by lazy { getSharedPreferences("tdx_ai_settings", Context.MODE_PRIVATE) }
 
@@ -58,6 +65,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         tts = TextToSpeech(this, this)
         liveVoiceEnabled = prefs.getBoolean("live_voice_enabled", false)
+        wakeWordEnabled = prefs.getBoolean("wake_word_enabled", false)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -71,7 +79,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val menu = neonButton("☰", 22f).apply {
             setOnClickListener {
-                val items = arrayOf("नई चैट", "AI Assistants", "Live Voice Chat: " + if (liveVoiceEnabled) "ON" else "OFF", "AI Memory", "Backend URL", "AI Provider", "AI App Builder", "Video Creator", "Web Search", "YouTube", "Reminder", "Clear chat", "Voice Settings", "App Lock (PIN)")
+                val items = arrayOf("नई चैट", "AI Assistants", "Live Voice Chat: " + if (liveVoiceEnabled) "ON" else "OFF", "AI Memory", "Backend URL", "AI Provider", "AI App Builder", "Video Creator", "Web Search", "YouTube", "Reminder", "Clear chat", "Voice Settings", "App Lock (PIN)", "Hey TDX Wake Word: " + if (wakeWordEnabled) "ON" else "OFF")
                 AlertDialog.Builder(this@MainActivity).setItems(items) { _, which ->
                     when (which) {
                         0 -> confirmClearChat()
@@ -93,6 +101,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         11 -> confirmClearChat()
                         12 -> showVoiceSettingsDialog()
                         13 -> showAppLockDialog()
+                        14 -> setWakeWordEnabled(!wakeWordEnabled)
                     }
                 }.show()
             }
@@ -455,6 +464,113 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
             Toast.makeText(this, "चुनी हुई भाषा की आवाज़ फोन में उपलब्ध नहीं है।", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun setWakeWordEnabled(enabled: Boolean) {
+        wakeWordEnabled = enabled
+        prefs.edit().putBoolean("wake_word_enabled", enabled).apply()
+        if (enabled) {
+            if (android.os.Build.VERSION.SDK_INT >= 23 &&
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 103)
+            } else {
+                startWakeWordListener()
+            }
+            Toast.makeText(this, "Hey TDX सुनना चालू — केवल ऐप खुला रहने पर।", Toast.LENGTH_LONG).show()
+        } else {
+            stopWakeWordListener()
+            Toast.makeText(this, "Hey TDX सुनना बंद।", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun startWakeWordListener() {
+        if (!wakeWordEnabled || isFinishing || wakeListening) return
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "फोन में Speech Recognition उपलब्ध नहीं है।", Toast.LENGTH_LONG).show()
+            wakeWordEnabled = false
+            prefs.edit().putBoolean("wake_word_enabled", false).apply()
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 23 &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        try {
+            if (wakeRecognizer == null) {
+                wakeRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+                wakeRecognizer?.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) { wakeListening = true }
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+                    override fun onError(error: Int) {
+                        wakeListening = false
+                        if (wakeWordEnabled && !isFinishing) Handler(Looper.getMainLooper()).postDelayed({ startWakeWordListener() }, 900)
+                    }
+                    override fun onResults(results: Bundle?) {
+                        wakeListening = false
+                        val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                        if (containsWakePhrase(words.joinToString(" "))) {
+                            wakeRecognizer?.cancel()
+                            startVoice()
+                        } else if (wakeWordEnabled && !isFinishing) {
+                            Handler(Looper.getMainLooper()).postDelayed({ startWakeWordListener() }, 350)
+                        }
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        val words = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                        if (containsWakePhrase(words.joinToString(" "))) {
+                            wakeListening = false
+                            wakeRecognizer?.cancel()
+                            Handler(Looper.getMainLooper()).postDelayed({ startVoice() }, 250)
+                        }
+                    }
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+            }
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            }
+            wakeRecognizer?.startListening(intent)
+        } catch (_: Exception) {
+            wakeListening = false
+        }
+    }
+
+    private fun containsWakePhrase(value: String): Boolean {
+        val text = value.lowercase(Locale.ROOT).replace("-", " ").replace(".", " ")
+        return text.contains("hey tdx") || text.contains("hey td x") ||
+            text.contains("हे टीडीएक्स") || text.contains("हे टी डी एक्स")
+    }
+
+    private fun stopWakeWordListener() {
+        wakeListening = false
+        try { wakeRecognizer?.cancel() } catch (_: Exception) {}
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (wakeWordEnabled) Handler(Looper.getMainLooper()).postDelayed({ startWakeWordListener() }, 500)
+    }
+
+    override fun onPause() {
+        stopWakeWordListener()
+        super.onPause()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 103) {
+            if (grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                startWakeWordListener()
+            } else {
+                wakeWordEnabled = false
+                prefs.edit().putBoolean("wake_word_enabled", false).apply()
+                Toast.makeText(this, "माइक अनुमति के बिना Hey TDX काम नहीं करेगा।", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -964,6 +1080,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        stopWakeWordListener()
+        wakeRecognizer?.destroy()
+        wakeRecognizer = null
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
