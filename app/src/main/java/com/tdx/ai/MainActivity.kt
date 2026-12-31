@@ -139,6 +139,54 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         suggestions.addView(rowTwo)
         root.addView(suggestions)
 
+        val assistantSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(7, 7, 7, 7)
+            background = rounded(Color.rgb(8, 12, 22), 20f, Color.rgb(65, 75, 190), 1)
+        }
+        assistantSection.addView(TextView(this).apply {
+            text = "🤖  Choose Your AI Assistant"
+            textSize = 13f; setTextColor(Color.WHITE)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(4, 0, 0, 7)
+        })
+        val assistantScroller = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        val assistantRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val assistants = listOf(
+            Triple("💬\\nChat", "Chat Assistant", "You are my TDX Chat Assistant. Help me with any topic."),
+            Triple("🎬\\nVideo", "Video Editor Assistant", "You are my TDX Video Editor Assistant. Help me edit my selected video step by step using voice-style commands. Ask me to choose a video if none is attached."),
+            Triple("▶️\\nYouTube", "YouTube Assistant", "You are my TDX YouTube Assistant. Help create a title, description, tags, chapters and thumbnail idea for my video."),
+            Triple("🎨\\nImage", "Image Assistant", "You are my TDX Image Assistant. Help me create an image prompt and image concept."),
+            Triple("🎙️\\nVoice", "Voice Assistant", "You are my TDX Voice Assistant. Talk with me in simple Hindi and help me use voice commands."),
+            Triple("🌐\\nWeb", "Web Assistant", "You are my TDX Web Assistant. Help me research this topic and clearly distinguish verified facts from guesses."),
+            Triple("💻\\nApp", "App Builder", "You are my TDX App Builder Assistant. Help me build an Android app with complete files and steps."),
+            Triple("🖼️\\nThumbnail", "Thumbnail Assistant", "You are my TDX Thumbnail Assistant. Help design a clickable YouTube thumbnail concept.")
+        )
+        assistants.forEach { item ->
+            val tile = Button(this).apply {
+                text = item.first
+                textSize = 12f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                background = rounded(Color.rgb(19, 24, 48), 16f, Color.rgb(85, 95, 230), 1)
+                minWidth = 0; minimumWidth = 0
+                setPadding(7, 5, 7, 5)
+                setOnClickListener {
+                    input.setText(item.third + "\\n\\nMy request: ")
+                    input.setSelection(input.text.length)
+                    input.requestFocus()
+                    Toast.makeText(this@MainActivity, item.second + " चुना गया", Toast.LENGTH_SHORT).show()
+                }
+            }
+            assistantRow.addView(tile, LinearLayout.LayoutParams(104, 68).apply { setMargins(0, 0, 7, 0) })
+        }
+        assistantScroller.addView(assistantRow)
+        assistantSection.addView(assistantScroller)
+        root.addView(assistantSection, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 5, 0, 2) })
+
         val chatTask = neonButton("●  Chat Task     ›", 20f).apply {
             setOnClickListener { input.setText("Help me plan and complete a task: "); input.setSelection(input.text.length) }
         }
