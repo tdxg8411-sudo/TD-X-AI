@@ -77,21 +77,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }.show()
             }
         }
-        header.addView(menu, LinearLayout.LayoutParams(46, 46))
+        header.addView(menu, LinearLayout.LayoutParams(54, 54))
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(10, 0, 0, 0) }
         brand.addView(TextView(this).apply {
-            text = "TDX AI"; textSize = 21f; setTextColor(Color.WHITE)
+            text = "TDX AI"; textSize = 25f; setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
         brand.addView(TextView(this).apply {
-            text = "THINK • CREATE • EXPLORE"; textSize = 9f
+            text = "THINK • CREATE • EXPLORE"; textSize = 11f
             setTextColor(Color.rgb(0, 230, 75))
         })
         header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(neonButton(providerLabel() + " ⌄", 12f).apply { setOnClickListener { showProviderDialog() } })
-        header.addView(neonButton("♛", 18f).apply {
+        header.addView(neonButton("♛", 22f).apply {
             setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("TDX AI").setMessage("TDX AI • आपका पर्सनल AI असिस्टेंट").setPositiveButton("ठीक है", null).show() }
-        }, LinearLayout.LayoutParams(46, 46).apply { setMargins(6, 0, 0, 0) })
+        }, LinearLayout.LayoutParams(54, 54).apply { setMargins(6, 0, 0, 0) })
         root.addView(header)
 
         val hero = LinearLayout(this).apply {
@@ -209,7 +209,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         status = TextView(this).apply {
             text = if (backendUrl().isBlank()) "●  Backend URL सेट करें" else "●  AI कनेक्शन तैयार"
-            textSize = 11f; gravity = Gravity.CENTER; setTextColor(Color.LTGRAY); setPadding(2, 0, 2, 6)
+            textSize = 14f; gravity = Gravity.CENTER; setTextColor(Color.LTGRAY); setPadding(2, 0, 2, 8)
         }
         root.addView(status)
 
@@ -222,20 +222,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(4, 2, 4, 2)
             background = rounded(Color.rgb(18, 20, 20), 30f, Color.rgb(85, 95, 95), 1)
         }
-        composer.addView(neonButton("+", 25f).apply { setOnClickListener { pickAttachment() } }, LinearLayout.LayoutParams(40, 40))
+        composer.addView(neonButton("+", 30f).apply { setOnClickListener { pickAttachment() } }, LinearLayout.LayoutParams(50, 50))
         input = EditText(this).apply {
-            hint = "Message TDX AI"; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); textSize = 15f
-            setPadding(10, 8, 8, 8); minHeight = 48; maxLines = 4; background = null
+            hint = "Message TDX AI"; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); textSize = 18f
+            setPadding(12, 10, 10, 10); minHeight = 56; maxLines = 4; background = null
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
         composer.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        composer.addView(neonButton("🎤", 19f).apply { setOnClickListener { startVoice() } }, LinearLayout.LayoutParams(40, 40))
-        composer.addView(neonButton("➤", 24f).apply { setOnClickListener { sendMessage() } }, LinearLayout.LayoutParams(40, 40))
+        composer.addView(neonButton("🎤", 24f).apply { setOnClickListener { startVoice() } }, LinearLayout.LayoutParams(50, 50))
+        composer.addView(neonButton("➤", 29f).apply { setOnClickListener { sendMessage() } }, LinearLayout.LayoutParams(50, 50))
         root.addView(composer)
 
-        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 3, 0, 0) }
-        footer.addView(navButton("⌂", "Home", true), LinearLayout.LayoutParams(0, 40, 1f))
-        footer.addView(navButton("◷", "History", false).apply { setOnClickListener { scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) } } }, LinearLayout.LayoutParams(0, 40, 1f))
+        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 4, 0, 0) }
+        footer.addView(navButton("⌂", "Home", true), LinearLayout.LayoutParams(0, 50, 1f))
+        footer.addView(navButton("◷", "History", false).apply { setOnClickListener { scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) } } }, LinearLayout.LayoutParams(0, 50, 1f))
         footer.addView(navButton("▧", "Images", false).apply { setOnClickListener { input.setText("Create an image: "); input.setSelection(input.text.length) } }, LinearLayout.LayoutParams(0, 40, 1f))
         footer.addView(navButton("⚙", "Settings", false).apply { setOnClickListener { showBackendDialog() } }, LinearLayout.LayoutParams(0, 40, 1f))
         root.addView(footer)
@@ -271,11 +271,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             addView(TextView(this@MainActivity).apply {
-                text = symbol; textSize = 22f; gravity = Gravity.CENTER
+                text = symbol; textSize = 27f; gravity = Gravity.CENTER
                 setTextColor(if (selected) Color.rgb(0, 240, 75) else Color.LTGRAY)
             })
             addView(TextView(this@MainActivity).apply {
-                text = label; textSize = 10f; gravity = Gravity.CENTER
+                text = label; textSize = 12f; gravity = Gravity.CENTER
                 setTextColor(if (selected) Color.rgb(0, 240, 75) else Color.LTGRAY)
             })
         }
@@ -552,9 +552,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val text = TextView(this).apply {
             this.text = message
-            textSize = 15f
+            textSize = 18f
             setTextColor(Color.WHITE)
-            setPadding(14, 11, 14, 11)
+            setPadding(18, 14, 18, 14)
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(if (user) Color.rgb(48, 88, 145) else Color.rgb(38, 38, 38))
                 cornerRadius = 20f
