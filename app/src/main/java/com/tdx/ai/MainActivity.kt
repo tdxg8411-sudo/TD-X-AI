@@ -48,6 +48,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.statusBarColor = Color.rgb(0, 0, 0)
         window.navigationBarColor = Color.rgb(0, 0, 0)
         window.decorView.systemUiVisibility = 0
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         tts = TextToSpeech(this, this)
 
         val root = LinearLayout(this).apply {
@@ -231,14 +232,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         composer.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         composer.addView(neonButton("🎤", 25f).apply { setOnClickListener { startVoice() } }, LinearLayout.LayoutParams(52, 52))
         composer.addView(neonButton("➤", 30f).apply { setOnClickListener { sendMessage() } }, LinearLayout.LayoutParams(52, 52))
-        root.addView(composer)
-
-        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 4, 0, 0) }
-        footer.addView(navButton("⌂", "Home", true), LinearLayout.LayoutParams(0, 46, 1f))
-        footer.addView(navButton("◷", "History", false).apply { setOnClickListener { scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) } } }, LinearLayout.LayoutParams(0, 46, 1f))
-        footer.addView(navButton("▧", "Images", false).apply { setOnClickListener { input.setText("Create an image: "); input.setSelection(input.text.length) } }, LinearLayout.LayoutParams(0, 46, 1f))
-        footer.addView(navButton("⚙", "Settings", false).apply { setOnClickListener { showBackendDialog() } }, LinearLayout.LayoutParams(0, 46, 1f))
+        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 2, 0, 0) }
+        footer.addView(navButton("⌂", "Home", true), LinearLayout.LayoutParams(0, 54, 1f))
+        footer.addView(navButton("◷", "History", false).apply { setOnClickListener { scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) } } }, LinearLayout.LayoutParams(0, 54, 1f))
+        footer.addView(navButton("▧", "Images", false).apply { setOnClickListener { input.setText("Create an image: "); input.setSelection(input.text.length) } }, LinearLayout.LayoutParams(0, 54, 1f))
+        footer.addView(navButton("⚙", "Settings", false).apply { setOnClickListener { showBackendDialog() } }, LinearLayout.LayoutParams(0, 54, 1f))
         root.addView(footer)
+        root.addView(composer)
         setContentView(root)
         restoreChatHistory()
     }
