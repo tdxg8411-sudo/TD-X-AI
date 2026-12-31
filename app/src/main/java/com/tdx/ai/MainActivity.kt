@@ -411,10 +411,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         requestInProgress = false
                         status.text = if (quotaError) "OpenAI usage limit • quota जाँचें" else "कनेक्शन में समस्या"
                         robotStatus.text = "Tumhara message mila hai"
-                        if (ttsReady) {
-                            robotStatus.text = "🔊 Baat kar raha hoon..."
-                            tts?.speak(friendlyError, TextToSpeech.QUEUE_FLUSH, null, "tdx_error")
-                        }
+                        if (ttsReady) speakText(friendlyError)
                     }
                 } else {
                     val answer = json.optJSONArray("choices")?.optJSONObject(0)
@@ -428,10 +425,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         placeholder.text = finalAnswer
                         requestInProgress = false
                         status.text = "ऑनलाइन • " + selectedProvider().uppercase(Locale.ROOT) + " • बातचीत सेव है"
-                        if (ttsReady) {
-                            robotStatus.text = "🔊 बोल रहा हूँ..."
-                            tts?.speak(finalAnswer, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply")
-                        }
+                        if (ttsReady) speakText(finalAnswer)
                     }
                 }
             } catch (e: Exception) {
@@ -545,6 +539,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .show()
     }
 
+    private fun speakText(message: String) {
+        if (message.isBlank()) return
+        if (!ttsReady) {
+            Toast.makeText(this, "Voice तैयार हो रही है। थोड़ी देर बाद दबाएँ।", Toast.LENGTH_SHORT).show()
+            return
+        }
+        robotStatus.text = "🔊 बोल रहा हूँ..."
+        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply_" + System.currentTimeMillis())
+    }
+
     private fun addMessage(message: String, user: Boolean): TextView {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -561,12 +565,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 cornerRadius = 20f
             }
         }
-        val params = LinearLayout.LayoutParams(
-            if (user) (resources.displayMetrics.widthPixels * 0.78f).toInt()
-            else ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        row.addView(text, params)
+        if (user) {
+            val params = LinearLayout.LayoutParams(
+                (resources.displayMetrics.widthPixels * 0.78f).toInt(),
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            row.addView(text, params)
+        } else {
+            row.addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val speaker = neonButton("🔊", 19f).apply {
+                contentDescription = "इस जवाब को आवाज़ में सुनें"
+                setOnClickListener { speakText(text.text.toString()) }
+            }
+            row.addView(speaker, LinearLayout.LayoutParams(48, 48).apply { setMargins(5, 0, 0, 0) })
+        }
         chatLayout.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
