@@ -1,40 +1,105 @@
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), { status, headers });
+
+async function openAI(messages, env) {
+  if (!env.OPENAI_API_KEY) throw new Error("OPENAI_API_KEY is not configured");
+  const r = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: env.OPENAI_MODEL || "gpt-4.1-mini", messages, max_completion_tokens: 4096 })
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error?.message || "OpenAI request failed");
+  return data.choices?.[0]?.message?.content || "";
+}
+
+async function gemini(messages, env) {
+  if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY is not configured");
+  const system = messages.find(m => m.role === "system")?.content || "";
+  const contents = messages.filter(m => m.role !== "system").map(m => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: [{ text: typeof m.content === "string" ? m.content : JSON.stringify(m.content) }]
+  }));
+  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(env.GEMINI_API_KEY), {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { maxOutputTokens: 4096 } })
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error?.message || "Gemini request failed");
+  return data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+}
+
+async function claude(messages, env) {
+  if (!env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not configured");
+  const system = messages.find(m => m.role === "system")?.content || "";
+  const input = messages.filter(m => m.role !== "system").map(m => ({
+    role: m.role === "assistant" ? "assistant" : "user",
+    content: typeof m.content === "string" ? m.content : JSON.stringify(m.content)
+  }));
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": env.ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ model: env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514", max_tokens: 4096, system, messages: input })
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error?.message || "Claude request failed");
+  return data.content?.filter(p => p.type === "text").map(p => p.text).join("") || "";
+}
+
 export default {
   async fetch(request, env) {
     const headers = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Content-Type": "application/json"
     };
     if (request.method === "OPTIONS") return new Response(null, { headers });
     const url = new URL(request.url);
-    if (url.pathname !== "/chat" || request.method !== "POST") {
-      return new Response(JSON.stringify({ error: "Not found" }), { status: 404, headers });
-    }
-    if (!env.OPENAI_API_KEY) {
-      return new Response(JSON.stringify({ error: "Backend API key is not configured" }), { status: 503, headers });
+    if (url.pathname !== "/chat" || request.method !== "POST") return json({ error: "Not found" }, 404, headers);
+    if (env.APP_ACCESS_TOKEN && request.headers.get("Authorization") !== "Bearer " + env.APP_ACCESS_TOKEN) {
+      return json({ error: "Unauthorized" }, 401, headers);
     }
     try {
       const body = await request.json();
       if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 42) {
-        return new Response(JSON.stringify({ error: "Invalid messages" }), { status: 400, headers });
+        return json({ error: "Invalid messages" }, 400, headers);
       }
-      const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": "Bearer " + env.OPENAI_API_KEY,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: "gpt-6.2-sol",
-          reasoning_effort: "medium",
-          messages: body.messages,
-          max_completion_tokens: 4096
-        })
-      });
-      return new Response(await upstream.text(), { status: upstream.status, headers });
-    } catch (_) {
-      return new Response(JSON.stringify({ error: "Request failed" }), { status: 500, headers });
+      const provider = String(body.provider || "openai").toLowerCase();
+      const call = provider === "gemini" ? () => gemini(body.messages, env)
+        : provider === "claude" ? () => claude(body.messages, env)
+        : provider === "openai" ? () => openAI(body.messages, env) : null;
+
+      let answer;
+      if (provider === "council") {
+        const available = [
+          ["OpenAI", env.OPENAI_API_KEY, () => openAI(body.messages, env)],
+          ["Gemini", env.GEMINI_API_KEY, () => gemini(body.messages, env)],
+          ["Claude", env.ANTHROPIC_API_KEY, () => claude(body.messages, env)]
+        ].filter(item => item[1]);
+        if (available.length < 2) return json({ error: { message: "AI Council के लिए कम-से-कम दो provider keys सेट करें: OPENAI_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY." } }, 503, headers);
+        const results = await Promise.all(available.map(async ([name, , fn]) => {
+          try { return { name, answer: await fn() }; }
+          catch (e) { return { name, answer: "Provider error: " + e.message }; }
+        }));
+        const synthesisMessages = [
+          ...body.messages,
+          { role: "user", content: "AI Council: नीचे अलग-अलग AI के उत्तर हैं। इनके बीच सहमति/असहमति जाँचकर हिंदी में एक स्पष्ट, तथ्य-सावधान संयुक्त उत्तर दो.\n\n" +
+            results.map(x => "## " + x.name + "\n" + x.answer).join("\n\n") }
+        ];
+        answer = await openAI(synthesisMessages, env);
+      } else {
+        if (!call) return json({ error: { message: "Unsupported provider. Use openai, gemini, claude, or council." } }, 400, headers);
+        answer = await call();
+      }
+      return json({ choices: [{ message: { role: "assistant", content: answer } }] }, 200, headers);
+    } catch (e) {
+      return json({ error: { message: e.message || "Request failed" } }, 502, headers);
     }
   }
 };
