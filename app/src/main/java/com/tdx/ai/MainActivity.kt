@@ -51,6 +51,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var wakeWordEnabled = false
     private var wakeRecognizer: SpeechRecognizer? = null
     private var wakeListening = false
+    private var activityResumed = false
     private var selectedAttachment: Pair<ByteArray, String>? = null
     private val prefs by lazy { getSharedPreferences("tdx_ai_settings", Context.MODE_PRIVATE) }
 
@@ -485,7 +486,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startWakeWordListener() {
-        if (!wakeWordEnabled || isFinishing || wakeListening) return
+        if (!wakeWordEnabled || isFinishing || !activityResumed || wakeListening || prefs.getBoolean("pin_lock_enabled", false)) return
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             Toast.makeText(this, "फोन में Speech Recognition उपलब्ध नहीं है।", Toast.LENGTH_LONG).show()
             wakeWordEnabled = false
@@ -553,10 +554,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
+        activityResumed = true
         if (wakeWordEnabled) Handler(Looper.getMainLooper()).postDelayed({ startWakeWordListener() }, 500)
     }
 
     override fun onPause() {
+        activityResumed = false
         stopWakeWordListener()
         super.onPause()
     }
