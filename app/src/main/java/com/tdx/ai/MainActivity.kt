@@ -59,16 +59,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val menu = neonButton("☰", 22f).apply {
             setOnClickListener {
-                val items = arrayOf("नई चैट", "Backend URL", "AI Provider", "Web Search", "YouTube", "Reminder", "Clear chat")
+                val items = arrayOf("नई चैट", "Backend URL", "AI Provider", "AI App Builder", "Web Search", "YouTube", "Reminder", "Clear chat")
                 AlertDialog.Builder(this@MainActivity).setItems(items) { _, which ->
                     when (which) {
                         0 -> confirmClearChat()
                         1 -> showBackendDialog()
                         2 -> showProviderDialog()
-                        3 -> openWebSearch()
-                        4 -> openYouTubeSearch()
-                        5 -> showReminderDialog()
-                        6 -> confirmClearChat()
+                        3 -> startAppBuilder()
+                        4 -> openWebSearch()
+                        5 -> openYouTubeSearch()
+                        6 -> showReminderDialog()
+                        7 -> confirmClearChat()
                     }
                 }.show()
             }
@@ -219,6 +220,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun backendUrl(): String = prefs.getString("openai_backend_url", "") ?: ""
     private fun selectedProvider(): String = prefs.getString("ai_provider", "openai") ?: "openai"
+
+    private fun startAppBuilder() {
+        input.setText("TDX AI App Builder mode: Help me create a complete Android app. First ask only the essential app requirements, then provide a clear project structure and complete Kotlin/Gradle/Manifest files, explain how to build an APK, and never claim the APK is built unless it is actually built. My app idea: ")
+        input.setSelection(input.text.length)
+        input.requestFocus()
+        Toast.makeText(this, "अपना ऐप आइडिया लिखें और Send दबाएँ", Toast.LENGTH_LONG).show()
+    }
 
     private fun showProviderDialog() {
         val labels = arrayOf("OpenAI / ChatGPT", "Google Gemini", "Anthropic Claude", "AI Council (2+ AI)")
