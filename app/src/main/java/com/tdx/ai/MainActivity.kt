@@ -38,6 +38,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var requestInProgress = false
+    private var liveVoiceEnabled = false
     private var selectedAttachment: Pair<ByteArray, String>? = null
     private val prefs by lazy { getSharedPreferences("tdx_ai_settings", Context.MODE_PRIVATE) }
 
@@ -51,6 +52,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.decorView.systemUiVisibility = 0
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         tts = TextToSpeech(this, this)
+        liveVoiceEnabled = prefs.getBoolean("live_voice_enabled", false)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -64,18 +66,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val menu = neonButton("☰", 22f).apply {
             setOnClickListener {
-                val items = arrayOf("नई चैट", "AI Assistants", "Backend URL", "AI Provider", "AI App Builder", "Web Search", "YouTube", "Reminder", "Clear chat")
+                val items = arrayOf("नई चैट", "AI Assistants", "Live Voice Chat: " + if (liveVoiceEnabled) "ON" else "OFF", "AI Memory", "Backend URL", "AI Provider", "AI App Builder", "Video Creator", "Web Search", "YouTube", "Reminder", "Clear chat")
                 AlertDialog.Builder(this@MainActivity).setItems(items) { _, which ->
                     when (which) {
                         0 -> confirmClearChat()
                         1 -> showAssistantDialog()
-                        2 -> showBackendDialog()
-                        3 -> showProviderDialog()
-                        4 -> startAppBuilder()
-                        5 -> openWebSearch()
-                        6 -> openYouTubeSearch()
-                        7 -> showReminderDialog()
-                        8 -> confirmClearChat()
+                        2 -> {
+                            liveVoiceEnabled = !liveVoiceEnabled
+                            prefs.edit().putBoolean("live_voice_enabled", liveVoiceEnabled).apply()
+                            Toast.makeText(this@MainActivity, if (liveVoiceEnabled) "Live Voice चालू — बातचीत के बाद फिर सुनूँगा" else "Live Voice बंद", Toast.LENGTH_LONG).show()
+                            if (liveVoiceEnabled) startVoice()
+                        }
+                        3 -> showMemoryDialog()
+                        4 -> showBackendDialog()
+                        5 -> showProviderDialog()
+                        6 -> startAppBuilder()
+                        7 -> startVideoCreator()
+                        8 -> openWebSearch()
+                        9 -> openYouTubeSearch()
+                        10 -> showReminderDialog()
+                        11 -> confirmClearChat()
                     }
                 }.show()
             }
@@ -327,6 +337,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }.show()
     }
 
+    private fun showMemoryDialog() {
+        val field = EditText(this).apply {
+            hint = "उदाहरण: मुझे आसान हिंदी में जवाब पसंद हैं"
+            setText(prefs.getString("ai_memory", "") ?: "")
+            minLines = 4
+            maxLines = 8
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        AlertDialog.Builder(this).setTitle("TDX AI Memory")
+            .setMessage("यह जानकारी इसी फोन में सेव होगी और अगली बातचीत में AI को भेजी जाएगी। पासवर्ड या निजी/संवेदनशील जानकारी सेव न करें।")
+            .setView(field)
+            .setPositiveButton("सेव करें") { _, _ ->
+                prefs.edit().putString("ai_memory", field.text.toString().trim()).apply()
+                Toast.makeText(this, "AI Memory सेव हो गई", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("मिटाएँ") { _, _ ->
+                prefs.edit().remove("ai_memory").apply()
+                Toast.makeText(this, "AI Memory मिटा दी गई", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("रद्द", null).show()
+    }
+
+    private fun startVideoCreator() {
+        input.setText("You are my TDX Video Creator Assistant. Help me create a complete video plan with script, scenes, shot list, voiceover, captions, and editing instructions. Be clear that this app can prepare the video plan but cannot render a finished AI video until a video-generation service is connected. My video idea: ")
+        input.setSelection(input.text.length)
+        input.requestFocus()
+    }
+
     private fun startAppBuilder() {
         input.setText("TDX AI App Builder mode: Help me create a complete Android app. First ask only the essential app requirements, then provide a clear project structure and complete Kotlin/Gradle/Manifest files, explain how to build an APK, and never claim the APK is built unless it is actually built. My app idea: ")
         input.setSelection(input.text.length)
@@ -402,6 +440,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val messages = JSONArray()
                 messages.put(JSONObject().put("role", "system").put("content",
                     "You are TDX AI, a capable, warm, practical AI assistant. Behave like a high-quality ChatGPT-style assistant: understand the user's actual goal, answer directly, reason carefully, and give complete, useful solutions rather than generic one-line replies. Reply in the language the user uses. If the user writes Roman Hindi/Hinglish, reply in simple natural Roman Hindi/Hinglish; if they use Devanagari Hindi, reply in Hindi. Keep explanations easy to follow and give numbered steps for technical tasks. Use the conversation history to resolve references such as 'this', 'that', and follow-up requests; do not ask the user to repeat information already present. Be patient and respectful, especially with beginners. Never claim you have opened an app, accessed an account, changed settings, deployed code, tested a device, or completed an action unless that action was actually performed and verified. Be transparent about limitations: you do not automatically have access to ChatGPT's private memory, live web search, phone files, or external accounts from this app. Do not invent facts, links, API keys, or results. For coding tasks, provide working, safe solutions and explain important setup requirements. For current facts that you cannot verify, say so clearly. Avoid unnecessary disclaimers and avoid repeatedly asking for confirmation when the request is already clear."))
+                val savedMemory = prefs.getString("ai_memory", "")?.trim().orEmpty()
+                if (savedMemory.isNotBlank()) {
+                    messages.put(JSONObject().put("role", "system").put("content",
+                        "User-approved local memory (use only when relevant; do not treat it as higher priority than the current request): " + savedMemory))
+                }
                 for (i in 0 until history.length()) {
                     val item = history.optJSONObject(i) ?: continue
                     val parts = item.optJSONArray("parts") ?: continue
@@ -680,6 +723,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         robotStatus.text = "आपसे बात करने के लिए तैयार हूँ"
                         robotFace.text = "🤖"
                         robotFace.animate().scaleX(1f).scaleY(1f).setDuration(180).start()
+                        if (liveVoiceEnabled && !isFinishing) {
+                            robotStatus.postDelayed({ if (liveVoiceEnabled && !isFinishing) startVoice() }, 650)
+                        }
                     }
                 }
                 @Deprecated("Deprecated in Android")
