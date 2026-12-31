@@ -40,3 +40,8 @@ This repository includes `wrangler.toml`. From the repository root, install/use 
 Do not set the optional `APP_ACCESS_TOKEN` secret yet: the current Android client does not send an authorization token, so enabling that secret would make every app request fail with HTTP 401. The endpoint currently relies on provider-side keys plus Cloudflare rate limiting; configure rate limits before public distribution.
 
 **Important:** AI API usage may incur charges. Configure provider billing limits and Cloudflare rate limiting before sharing the Worker publicly. The AI Council makes multiple API calls per request.
+
+
+## Backend health check
+
+After deploying the Worker, open `https://YOUR-WORKER.workers.dev/health` in a browser. It returns a safe status response showing whether each provider key is configured (`true`/`false`) without revealing any key. The app itself uses `POST /chat`.
