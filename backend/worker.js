@@ -81,7 +81,7 @@ export default {
       if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 42) {
         return json({ error: "Invalid messages" }, 400, headers);
       }
-      const provider = String(body.provider || "openai").toLowerCase();
+      const provider = String(body.provider || "gemini").toLowerCase();
       const call = provider === "gemini" ? () => gemini(body.messages, env)
         : provider === "claude" ? () => claude(body.messages, env)
         : provider === "openai" ? () => openAI(body.messages, env) : null;
