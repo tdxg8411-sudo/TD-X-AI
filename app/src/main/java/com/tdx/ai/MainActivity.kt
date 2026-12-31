@@ -25,6 +25,10 @@ import java.net.URL
 import java.io.OutputStreamWriter
 import java.util.Locale
 import java.util.Calendar
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import kotlin.concurrent.thread
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
@@ -66,7 +70,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val menu = neonButton("☰", 22f).apply {
             setOnClickListener {
-                val items = arrayOf("नई चैट", "AI Assistants", "Live Voice Chat: " + if (liveVoiceEnabled) "ON" else "OFF", "AI Memory", "Backend URL", "AI Provider", "AI App Builder", "Video Creator", "Web Search", "YouTube", "Reminder", "Clear chat", "Voice Settings")
+                val items = arrayOf("नई चैट", "AI Assistants", "Live Voice Chat: " + if (liveVoiceEnabled) "ON" else "OFF", "AI Memory", "Backend URL", "AI Provider", "AI App Builder", "Video Creator", "Web Search", "YouTube", "Reminder", "Clear chat", "Voice Settings", "App Lock (PIN)")
                 AlertDialog.Builder(this@MainActivity).setItems(items) { _, which ->
                     when (which) {
                         0 -> confirmClearChat()
@@ -87,6 +91,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         10 -> showReminderDialog()
                         11 -> confirmClearChat()
                         12 -> showVoiceSettingsDialog()
+                        13 -> showAppLockDialog()
                     }
                 }.show()
             }
@@ -254,6 +259,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(composer)
         setContentView(root)
         restoreChatHistory()
+        enforceAppLock()
     }
 
     private fun rounded(fill: Int, radius: Float, stroke: Int, width: Int): android.graphics.drawable.GradientDrawable {
@@ -347,6 +353,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             max = 15
             progress = (prefs.getFloat("voice_speed", 1.0f) * 10).toInt().coerceIn(5, 20) - 5
         }
+        val volume = SeekBar(this).apply {
+            max = 100
+            progress = (prefs.getFloat("voice_volume", 1.0f) * 100).toInt().coerceIn(0, 100)
+        }
+        val volumeLabel = TextView(this).apply {
+            setTextColor(Color.WHITE); textSize = 15f
+            text = "आवाज़ का वॉल्यूम: " + volume.progress + "%"
+        }
+        volume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                volumeLabel.text = "आवाज़ का वॉल्यूम: $progress%"
+            }
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) {}
+        })
+        val genderValues = arrayOf("auto", "female", "male")
+        val genderLabels = arrayOf("फोन की डिफ़ॉल्ट आवाज़", "महिला आवाज़ (यदि उपलब्ध हो)", "पुरुष आवाज़ (यदि उपलब्ध हो)")
+        val genderSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, genderLabels)
+            setSelection(genderValues.indexOf(prefs.getString("voice_gender", "auto")).coerceAtLeast(0))
+        }
         val autoSpeak = CheckBox(this).apply {
             text = "हर AI जवाब अपने आप आवाज़ में सुनाएँ"
             setTextColor(Color.WHITE)
@@ -386,6 +413,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             addView(languageGroup)
             addView(speedLabel)
             addView(speed)
+            addView(TextView(this@MainActivity).apply { text = "आवाज़ का प्रकार"; setTextColor(Color.WHITE); textSize = 15f })
+            addView(genderSpinner)
+            addView(volumeLabel)
+            addView(volume)
             addView(autoSpeak)
             tag = languageGroup
         }
@@ -398,6 +429,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 prefs.edit()
                     .putString("voice_language", languageValues[selected])
                     .putFloat("voice_speed", (speed.progress + 5) / 10f)
+                    .putString("voice_gender", genderValues[genderSpinner.selectedItemPosition.coerceIn(0, 2)])
+                    .putFloat("voice_volume", volume.progress / 100f)
                     .putBoolean("auto_speak", autoSpeak.isChecked)
                     .apply()
                 applyVoiceSettings()
@@ -412,9 +445,95 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val locale = if (language == "en") Locale.US else Locale("hi", "IN")
         val result = tts?.setLanguage(locale)
         tts?.setSpeechRate(prefs.getFloat("voice_speed", 1.0f).coerceIn(0.5f, 2.0f))
+        val gender = prefs.getString("voice_gender", "auto") ?: "auto"
+        if (gender != "auto") {
+            val available = tts?.voices.orEmpty().filter { it.locale.language == locale.language }
+            val desired = if (gender == "female") listOf("female", "woman", "girl") else listOf("male", "man", "boy")
+            val match = available.firstOrNull { voice -> desired.any { voice.name.contains(it, true) } }
+            if (match != null) tts?.voice = match
+        }
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
             Toast.makeText(this, "चुनी हुई भाषा की आवाज़ फोन में उपलब्ध नहीं है।", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun pinHash(pin: String, salt: ByteArray): String {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, 120000, 256)
+        val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        spec.clearPassword()
+        return android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+    }
+
+    private fun enforceAppLock() {
+        if (!prefs.getBoolean("pin_lock_enabled", false)) return
+        val field = EditText(this).apply {
+            hint = "4 से 8 अंकों का PIN"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("🔒 TDX AI लॉक")
+            .setMessage("ऐप खोलने के लिए अपना PIN डालें।")
+            .setView(field)
+            .setCancelable(false)
+            .setPositiveButton("खोलें", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val salt = android.util.Base64.decode(prefs.getString("pin_salt", "") ?: "", android.util.Base64.DEFAULT)
+                val ok = try { pinHash(field.text.toString(), salt) == prefs.getString("pin_hash", "") } catch (_: Exception) { false }
+                if (ok) dialog.dismiss() else {
+                    field.text.clear()
+                    field.error = "गलत PIN"
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAppLockDialog() {
+        val enabled = prefs.getBoolean("pin_lock_enabled", false)
+        val pin = EditText(this).apply {
+            hint = if (enabled) "मौजूदा PIN या नया PIN" else "नया 4-8 अंकों का PIN"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val confirm = EditText(this).apply {
+            hint = "PIN दोबारा लिखें"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 4)
+            addView(pin); addView(confirm)
+        }
+        AlertDialog.Builder(this).setTitle(if (enabled) "PIN बदलें / लॉक बंद करें" else "TDX AI App Lock")
+            .setMessage("PIN इसी फोन में सुरक्षित hash के रूप में सेव होगा।")
+            .setView(panel)
+            .setPositiveButton(if (enabled) "PIN बदलें" else "लॉक चालू करें") { _, _ ->
+                val p = pin.text.toString()
+                val c = confirm.text.toString()
+                if (p.length !in 4..8 || p.any { !it.isDigit() } || p != c) {
+                    Toast.makeText(this, "दोनों जगह एक जैसा 4-8 अंकों का PIN डालें।", Toast.LENGTH_LONG).show()
+                } else {
+                    val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+                    prefs.edit()
+                        .putString("pin_salt", android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP))
+                        .putString("pin_hash", pinHash(p, salt))
+                        .putBoolean("pin_lock_enabled", true).apply()
+                    Toast.makeText(this, "App Lock चालू हो गया। अगली बार PIN माँगा जाएगा।", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNeutralButton(if (enabled) "लॉक बंद करें" else "बाद में", if (enabled) { _, _ ->
+                val check = EditText(this).apply {
+                    hint = "मौजूदा PIN"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                }
+                AlertDialog.Builder(this).setTitle("लॉक बंद करने के लिए PIN")
+                    .setView(check).setPositiveButton("बंद करें") { _, _ ->
+                        val salt = android.util.Base64.decode(prefs.getString("pin_salt", "") ?: "", android.util.Base64.DEFAULT)
+                        val valid = try { pinHash(check.text.toString(), salt) == prefs.getString("pin_hash", "") } catch (_: Exception) { false }
+                        if (valid) {
+                            prefs.edit().putBoolean("pin_lock_enabled", false).remove("pin_hash").remove("pin_salt").apply()
+                            Toast.makeText(this, "App Lock बंद हो गया।", Toast.LENGTH_SHORT).show()
+                        } else Toast.makeText(this, "गलत PIN", Toast.LENGTH_SHORT).show()
+                    }.setNegativeButton("रद्द", null).show()
+            } else null).setNegativeButton("रद्द", null).show()
     }
 
     private fun showMemoryDialog() {
@@ -704,7 +823,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         robotStatus.text = "🔊 बोल रहा हूँ..."
-        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply_" + System.currentTimeMillis())
+        val speechParams = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, prefs.getFloat("voice_volume", 1.0f).coerceIn(0f, 1f))
+        }
+        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, speechParams, "tdx_reply_" + System.currentTimeMillis())
     }
 
     private fun addMessage(message: String, user: Boolean): TextView {
