@@ -13,7 +13,7 @@ async function openAI(messages, env) {
   return data.choices?.[0]?.message?.content || "";
 }
 
-async function gemini(messages, env) {
+async function gemini(messages, env, webSearch = false) {
   if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY is not configured");
   const system = messages.find(m => m.role === "system")?.content || "";
   const contents = messages.filter(m => m.role !== "system").map(m => ({
@@ -23,11 +23,26 @@ async function gemini(messages, env) {
   const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(env.GEMINI_API_KEY), {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { maxOutputTokens: 4096 } })
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents,
+      generationConfig: { maxOutputTokens: 4096 },
+      ...(webSearch ? { tools: [{ google_search: {} }] } : {})
+    })
   });
   const data = await r.json();
   if (!r.ok) throw new Error(data.error?.message || "Gemini request failed");
-  return data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+  const candidate = data.candidates?.[0];
+  let answer = candidate?.content?.parts?.map(p => p.text || "").join("") || "";
+  const grounding = candidate?.groundingMetadata;
+  const sources = (grounding?.groundingChunks || []).map(x => x.web).filter(x => x?.uri);
+  if (sources.length) {
+    answer += "\\n\\nस्रोत (Google Search):\\n" +
+      sources.slice(0, 8).map((x, i) => (i + 1) + ". " + (x.title || x.uri) + " — " + x.uri).join("\\n");
+  }
+  const suggestions = grounding?.webSearchQueries || [];
+  if (suggestions.length) answer += "\\n\\nखोज सुझाव: " + suggestions.join(" • ");
+  return answer;
 }
 
 async function claude(messages, env) {
@@ -82,12 +97,13 @@ export default {
         return json({ error: "Invalid messages" }, 400, headers);
       }
       const provider = String(body.provider || "gemini").toLowerCase();
-      const call = provider === "gemini" ? () => gemini(body.messages, env)
+      const webSearch = body.webSearch === true;
+      const call = (provider === "gemini" || webSearch) ? () => gemini(body.messages, env, webSearch)
         : provider === "claude" ? () => claude(body.messages, env)
         : provider === "openai" ? () => openAI(body.messages, env) : null;
 
       let answer;
-      if (provider === "council") {
+      if (provider === "council" && !webSearch) {
         const available = [
           ["OpenAI", env.OPENAI_API_KEY, () => openAI(body.messages, env)],
           ["Gemini", env.GEMINI_API_KEY, () => gemini(body.messages, env)],
