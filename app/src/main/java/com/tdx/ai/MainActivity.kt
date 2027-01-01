@@ -502,7 +502,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(24, 22, 24, 18)
             setBackgroundColor(Color.rgb(8, 12, 10))
         }
-        panel.addView(robotFace.also { it.layoutParams = LinearLayout.LayoutParams(190, 190) })
+        panel.addView(RobotFaceView(this).apply { layoutParams = LinearLayout.LayoutParams(190, 190) })
         val callState = TextView(this).apply {
             text = "ULTRON Voice Call"
             textSize = 20f
