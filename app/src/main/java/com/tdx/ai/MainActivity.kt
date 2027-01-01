@@ -69,11 +69,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setBackgroundColor(Color.BLACK)
         }
         val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 4, 0, 10)
+        }
+        val headerTop = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 8, 0, 12)
         }
-        val menu = neonButton("☰", 22f).apply {
+        val menu = neonButton("☰", 20f).apply {
             setOnClickListener {
                 val items = arrayOf("नई चैट", "Backend URL", "Web Search", "YouTube", "Reminder", "Clear chat")
                 AlertDialog.Builder(this@MainActivity).setItems(items) { _, which ->
@@ -88,18 +91,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }.show()
             }
         }
-        header.addView(menu, LinearLayout.LayoutParams(46, 46))
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(10, 0, 0, 0) }
+        headerTop.addView(menu, LinearLayout.LayoutParams(44, 44))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 0, 0, 0) }
         brand.addView(TextView(this).apply {
-            text = "TDX ULTRON"; textSize = 21f; setTextColor(Color.WHITE)
+            text = "TDX ULTRON"; textSize = 20f; setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
         brand.addView(TextView(this).apply {
             text = "THINK • CREATE • EXPLORE"; textSize = 9f
             setTextColor(Color.rgb(0, 230, 75))
         })
-        header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(neonButton(if (pritiMode) "♥ Priti ON" else "♥ Priti", 13f).apply {
+        headerTop.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(headerTop)
+        val headerTools = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, 6, 0, 0)
+        }
+        headerTools.addView(neonButton(if (pritiMode) "♥ Priti ON" else "♥ Priti", 12f).apply {
             setOnClickListener {
                 pritiMode = !pritiMode
                 prefs.edit().putBoolean("priti_mode", pritiMode).apply()
@@ -108,14 +117,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 robotFace.setPritiMode(pritiMode)
                 callFaceView?.setPritiMode(pritiMode)
                 input.hint = if (pritiMode) "Priti से बात करें..." else "ULTRON को संदेश लिखें..."
-                Toast.makeText(this@MainActivity, if (pritiMode) "Priti mode चालू ❤️" else "ULTRON mode चालू", Toast.LENGTH_SHORT).show()
             }
-        })
-        header.addView(neonButton("🔊 Voice", 12f).apply { setOnClickListener { showVoiceSettingsDialog() } })
-        header.addView(neonButton("AI ⌄", 11f).apply { setOnClickListener { showBackendDialog() } })
-        header.addView(neonButton("♛", 18f).apply {
-            setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("TDX ULTRON").setMessage("TDX ULTRON • तुम्हारा पर्सनल AI असिस्टेंट").setPositiveButton("ठीक है", null).show() }
-        }, LinearLayout.LayoutParams(46, 46).apply { setMargins(6, 0, 0, 0) })
+        }, LinearLayout.LayoutParams(0, 42, 1f).apply { setMargins(2, 0, 4, 0) })
+        headerTools.addView(neonButton("🔊 Voice", 12f).apply {
+            setOnClickListener { showVoiceSettingsDialog() }
+        }, LinearLayout.LayoutParams(0, 42, 1f).apply { setMargins(4, 0, 4, 0) })
+        headerTools.addView(neonButton("AI ⌄", 11f).apply {
+            setOnClickListener { showBackendDialog() }
+        }, LinearLayout.LayoutParams(0, 42, 1f).apply { setMargins(4, 0, 4, 0) })
+        headerTools.addView(neonButton("⚙", 17f).apply {
+            setOnClickListener { showBackendDialog() }
+        }, LinearLayout.LayoutParams(44, 42).apply { setMargins(4, 0, 2, 0) })
+        header.addView(headerTools)
         root.addView(header)
 
         val hero = LinearLayout(this).apply {
