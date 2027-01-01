@@ -37,6 +37,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var requestInProgress = false
+    private var voiceConversationActive = false
+    private var micButton: Button? = null
     private var selectedAttachment: Pair<ByteArray, String>? = null
     private val prefs by lazy { getSharedPreferences("tdx_ai_settings", Context.MODE_PRIVATE) }
 
@@ -166,7 +168,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         composer.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 8) })
         val actionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 2, 0, 2) }
         actionRow.addView(neonButton("＋  फ़ाइल", 16f).apply { setOnClickListener { pickAttachment() } }, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(2, 0, 5, 0) })
-        actionRow.addView(neonButton("🎤  माइक", 17f).apply { setOnClickListener { startVoice() } }, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(5, 0, 5, 0) })
+        val voiceButton = neonButton("🎤  बोलें", 17f).apply { setOnClickListener {
+            voiceConversationActive = !voiceConversationActive
+            micButton?.text = if (voiceConversationActive) "■  बंद करें" else "🎤  बोलें"
+            if (voiceConversationActive) startVoice() else { tts?.stop(); robotStatus.text = "आवाज़ बातचीत बंद है" }
+        } }
+        micButton = voiceButton
+        actionRow.addView(voiceButton, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(5, 0, 5, 0) })
         actionRow.addView(neonButton("➤  भेजें", 17f).apply { setOnClickListener { sendMessage() } }, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(5, 0, 2, 0) })
         composer.addView(actionRow)
         root.addView(composer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 6, 0, 4) })
@@ -219,7 +227,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun backendUrl(): String = prefs.getString("openai_backend_url", "") ?: ""
+    private fun backendUrl(): String = prefs.getString("openai_backend_url", "https://td-x-ai-openai.tdxg8411.workers.dev") ?: "https://td-x-ai-openai.tdxg8411.workers.dev"
 
     private fun showBackendDialog() {
         val field = EditText(this).apply {
@@ -540,9 +548,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 override fun onDone(utteranceId: String?) {
                     runOnUiThread {
-                        robotStatus.text = "आपसे बात करने के लिए तैयार हूँ"
+                        robotStatus.text = if (voiceConversationActive) "अब आप बोलिए..." else "आपसे बात करने के लिए तैयार हूँ"
                         robotFace.text = "🤖"
                         robotFace.animate().scaleX(1f).scaleY(1f).setDuration(180).start()
+                        if (voiceConversationActive && !isFinishing) {
+                            robotStatus.postDelayed({ if (voiceConversationActive && !isFinishing && !requestInProgress) startVoice() }, 700)
+                        }
                     }
                 }
                 @Deprecated("Deprecated in Android")
@@ -558,6 +569,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        voiceConversationActive = false
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
