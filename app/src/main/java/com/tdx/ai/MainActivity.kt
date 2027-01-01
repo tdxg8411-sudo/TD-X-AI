@@ -1,6 +1,8 @@
 package com.tdx.ai
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.app.AlertDialog
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -39,6 +41,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var requestInProgress = false
     private var voiceConversationActive = false
     private var micButton: Button? = null
+    private var callFaceView: RobotFaceView? = null
+    private var pendingVoiceStart = false
     private var selectedAttachment: Pair<ByteArray, String>? = null
     private val prefs by lazy { getSharedPreferences("tdx_ai_settings", Context.MODE_PRIVATE) }
 
@@ -507,7 +511,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(24, 22, 24, 18)
             setBackgroundColor(Color.rgb(8, 12, 10))
         }
-        panel.addView(RobotFaceView(this).apply { layoutParams = LinearLayout.LayoutParams(190, 190) })
+        callFaceView = RobotFaceView(this).apply { layoutParams = LinearLayout.LayoutParams(190, 190) }
+        panel.addView(callFaceView)
         val callState = TextView(this).apply {
             text = "ULTRON Voice Call"
             textSize = 20f
@@ -538,18 +543,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         end.setOnClickListener {
             voiceConversationActive = false
+            pendingVoiceStart = false
             tts?.stop()
             robotFace.setTalking(false)
+            callFaceView?.setTalking(false)
             robotFace.setMode("idle")
+            callFaceView?.setMode("idle")
             robotStatus.text = "Voice Call बंद है"
             micButton?.text = "🎤  बोलें"
             callState.text = "कॉल समाप्त हो गई"
         }
         dialog.setOnDismissListener {
             voiceConversationActive = false
+            pendingVoiceStart = false
             tts?.stop()
             robotFace.setTalking(false)
+            callFaceView?.setTalking(false)
             robotFace.setMode("idle")
+            callFaceView?.setMode("idle")
             micButton?.text = "🎤  बोलें"
             robotStatus.text = "आपसे बात करने के लिए तैयार हूँ"
         }
@@ -596,8 +607,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startVoice() {
+        if (!voiceConversationActive || isFinishing) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingVoiceStart = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 200)
+            callFaceView?.setMode("idle")
+            robotStatus.text = "माइक्रोफोन की अनुमति चाहिए"
+            return
+        }
+        pendingVoiceStart = false
         robotStatus.text = "ULTRON सुन रहा है..."
         robotFace.setMode("listening")
+        callFaceView?.setMode("listening")
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
@@ -606,7 +627,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             startActivityForResult(intent, 100)
         } catch (e: Exception) {
-            Toast.makeText(this, "Voice input उपलब्ध नहीं है", Toast.LENGTH_SHORT).show()
+            robotStatus.text = "माइक्रोफोन/वॉइस सेवा उपलब्ध नहीं है"
+            callFaceView?.setMode("idle")
+            Toast.makeText(this, "Voice input उपलब्ध नहीं है। Google Speech Services जाँचें।", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 200 && pendingVoiceStart) {
+            pendingVoiceStart = false
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED && voiceConversationActive) {
+                startVoice()
+            } else {
+                voiceConversationActive = false
+                callFaceView?.setMode("idle")
+                robotStatus.text = "माइक्रोफोन की अनुमति नहीं मिली"
+                Toast.makeText(this, "फोन की Settings में TDX AI के Microphone की अनुमति चालू करें।", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -653,13 +691,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         robotStatus.text = "ULTRON बोल रहा है..."
                         robotFace.setMode("speaking")
                         robotFace.setTalking(true)
+                        callFaceView?.setMode("speaking")
+                        callFaceView?.setTalking(true)
                     }
                 }
                 override fun onDone(utteranceId: String?) {
                     runOnUiThread {
                         robotStatus.text = if (voiceConversationActive) "अब आप बोलिए..." else "आपसे बात करने के लिए तैयार हूँ"
                         robotFace.setTalking(false)
+                        callFaceView?.setTalking(false)
                         robotFace.setMode(if (voiceConversationActive) "listening" else "idle")
+                        callFaceView?.setMode(if (voiceConversationActive) "listening" else "idle")
                         if (voiceConversationActive && !isFinishing) {
                             robotStatus.postDelayed({ if (voiceConversationActive && !isFinishing && !requestInProgress) startVoice() }, 700)
                         }
@@ -670,6 +712,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     runOnUiThread {
                         robotStatus.text = "आपसे बात करने के लिए तैयार हूँ"
                         robotFace.setTalking(false)
+                        callFaceView?.setTalking(false)
+                        callFaceView?.setMode("idle")
                     }
                 }
             })
