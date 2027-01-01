@@ -116,7 +116,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "Your AI Assistant • Always Here for You"; textSize = 12f
             gravity = Gravity.CENTER; setTextColor(Color.LTGRAY)
         })
-        root.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 2, 0, 12) })
+        // Welcome panel moved out of the main chat view to keep the conversation above the fold.
 
         val suggestions = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -135,12 +135,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         rowTwo.addView(suggestionButton("🎬  Titles and tags\nfor my edits", "Create titles and tags for my edits"), LinearLayout.LayoutParams(0, 72, 1f).apply { setMargins(0, 0, 5, 0) })
         rowTwo.addView(suggestionButton("✨  More ideas", "Give me creative ideas"), LinearLayout.LayoutParams(0, 72, 1f).apply { setMargins(5, 0, 0, 0) })
         suggestions.addView(rowTwo)
-        root.addView(suggestions)
+        // Suggestions are omitted from the main chat view so controls remain large and separate.
 
         val chatTask = neonButton("●  Chat Task     ›", 17f).apply {
             setOnClickListener { input.setText("Help me plan and complete a task: "); input.setSelection(input.text.length) }
         }
-        root.addView(chatTask, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 54).apply { setMargins(34, 12, 34, 10) })
+        // Chat task shortcut is available through the menu; keep the main chat area clear.
 
         status = TextView(this).apply {
             text = if (backendUrl().isBlank()) "●  Backend URL सेट करें" else "●  AI कनेक्शन तैयार"
@@ -148,31 +148,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         root.addView(status)
 
-        scroll = ScrollView(this).apply { isFillViewport = false; clipToPadding = false; setPadding(0, 2, 0, 6) }
-        chatLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 4, 0, 4) }
+        // Keep the conversation directly below the header so it is visible immediately.
+        scroll = ScrollView(this).apply { isFillViewport = false; clipToPadding = false; setPadding(0, 4, 0, 8) }
+        chatLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(2, 8, 2, 8) }
         scroll.addView(chatLayout)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         val composer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(6, 4, 6, 4)
-            background = rounded(Color.rgb(18, 20, 20), 30f, Color.rgb(85, 95, 95), 1)
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(8, 8, 8, 8)
+            background = rounded(Color.rgb(18, 20, 20), 24f, Color.rgb(85, 95, 95), 1)
         }
-        composer.addView(neonButton("+", 25f).apply { setOnClickListener { pickAttachment() } }, LinearLayout.LayoutParams(48, 48))
         input = EditText(this).apply {
-            hint = "Message TDX AI"; setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); textSize = 15f
-            setPadding(10, 8, 8, 8); minHeight = 48; maxLines = 4; background = null
+            hint = "ULTRON को संदेश लिखें..."; setHintTextColor(Color.LTGRAY); setTextColor(Color.WHITE); textSize = 18f
+            setPadding(14, 10, 14, 10); minHeight = 58; maxLines = 4; background = rounded(Color.rgb(8, 12, 10), 16f, Color.rgb(0, 145, 50), 1)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
-        composer.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        composer.addView(neonButton("🎤", 19f).apply { setOnClickListener { startVoice() } }, LinearLayout.LayoutParams(46, 48))
-        composer.addView(neonButton("➤", 24f).apply { setOnClickListener { sendMessage() } }, LinearLayout.LayoutParams(48, 48))
-        root.addView(composer)
+        composer.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 8) })
+        val actionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 2, 0, 2) }
+        actionRow.addView(neonButton("＋  फ़ाइल", 16f).apply { setOnClickListener { pickAttachment() } }, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(2, 0, 5, 0) })
+        actionRow.addView(neonButton("🎤  माइक", 17f).apply { setOnClickListener { startVoice() } }, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(5, 0, 5, 0) })
+        actionRow.addView(neonButton("➤  भेजें", 17f).apply { setOnClickListener { sendMessage() } }, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(5, 0, 2, 0) })
+        composer.addView(actionRow)
+        root.addView(composer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 6, 0, 4) })
 
-        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 7, 0, 0) }
-        footer.addView(navButton("⌂", "Home", true), LinearLayout.LayoutParams(0, 48, 1f))
-        footer.addView(navButton("◷", "History", false).apply { setOnClickListener { scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) } } }, LinearLayout.LayoutParams(0, 48, 1f))
-        footer.addView(navButton("▧", "Images", false).apply { setOnClickListener { input.setText("Create an image: "); input.setSelection(input.text.length) } }, LinearLayout.LayoutParams(0, 48, 1f))
-        footer.addView(navButton("⚙", "Settings", false).apply { setOnClickListener { showBackendDialog() } }, LinearLayout.LayoutParams(0, 48, 1f))
+        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 5, 0, 0) }
+        footer.addView(navButton("⌂", "Home", true), LinearLayout.LayoutParams(0, 62, 1f))
+        footer.addView(navButton("◷", "History", false).apply { setOnClickListener { scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) } } }, LinearLayout.LayoutParams(0, 62, 1f))
+        footer.addView(navButton("▧", "Images", false).apply { setOnClickListener { input.setText("Create an image: "); input.setSelection(input.text.length) } }, LinearLayout.LayoutParams(0, 62, 1f))
+        footer.addView(navButton("⚙", "Settings", false).apply { setOnClickListener { showBackendDialog() } }, LinearLayout.LayoutParams(0, 62, 1f))
         root.addView(footer)
         setContentView(root)
         restoreChatHistory()
@@ -206,11 +209,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             addView(TextView(this@MainActivity).apply {
-                text = symbol; textSize = 22f; gravity = Gravity.CENTER
+                text = symbol; textSize = 27f; gravity = Gravity.CENTER
                 setTextColor(if (selected) Color.rgb(0, 240, 75) else Color.LTGRAY)
             })
             addView(TextView(this@MainActivity).apply {
-                text = label; textSize = 10f; gravity = Gravity.CENTER
+                text = label; textSize = 12f; gravity = Gravity.CENTER
                 setTextColor(if (selected) Color.rgb(0, 240, 75) else Color.LTGRAY)
             })
         }
