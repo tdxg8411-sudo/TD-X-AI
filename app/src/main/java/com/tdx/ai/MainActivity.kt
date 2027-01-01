@@ -263,6 +263,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         requestInProgress = true
+        robotStatus.text = "ULTRON सोच रहा है..."
+        robotFace.setMode("thinking")
         status.text = "TDX AI जवाब तैयार कर रहा है..."
         val placeholder = addMessage("जवाब आ रहा है...", false)
         thread {
@@ -341,6 +343,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     saveChatHistory(history)
                     runOnUiThread {
                         placeholder.text = finalAnswer
+                        robotStatus.text = "ULTRON जवाब दे रहा है..."
+                        robotFace.setMode("speaking")
                         requestInProgress = false
                         status.text = "ऑनलाइन • " + "OpenAI" + " • बातचीत सेव है"
                         if (ttsReady) {
@@ -490,6 +494,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startVoice() {
+        robotStatus.text = "ULTRON सुन रहा है..."
+        robotFace.setMode("listening")
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
@@ -508,7 +514,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (requestCode == 100 && resultCode == RESULT_OK) {
             val result = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             input.setText(result?.firstOrNull() ?: "")
+            robotStatus.text = "आपकी बात समझ रहा हूँ..."
+            robotFace.setMode("thinking")
             if (!input.text.isNullOrBlank()) sendMessage()
+            else robotStatus.text = "आपसे बात करने के लिए तैयार हूँ"
         } else if (requestCode == 101 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             try {
@@ -539,7 +548,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     runOnUiThread {
-                        robotStatus.text = "🔊 बोल रहा हूँ..."
+                        robotStatus.text = "ULTRON बोल रहा है..."
+                        robotFace.setMode("speaking")
                         robotFace.setTalking(true)
                     }
                 }
@@ -547,6 +557,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     runOnUiThread {
                         robotStatus.text = if (voiceConversationActive) "अब आप बोलिए..." else "आपसे बात करने के लिए तैयार हूँ"
                         robotFace.setTalking(false)
+                        robotFace.setMode(if (voiceConversationActive) "listening" else "idle")
                         if (voiceConversationActive && !isFinishing) {
                             robotStatus.postDelayed({ if (voiceConversationActive && !isFinishing && !requestInProgress) startVoice() }, 700)
                         }
@@ -573,39 +584,59 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
 
 private class RobotFaceView(context: Context) : android.view.View(context) {
-    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    private val face = android.graphics.RectF()
-    private val mouth = android.graphics.RectF()
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private var mouthOpen = 3f
+    private var mode = "idle"
     private var animator: android.animation.ValueAnimator? = null
+    fun setMode(value: String) { mode = value; invalidate() }
     fun setTalking(talking: Boolean) {
         animator?.cancel()
         if (talking) {
-            animator = android.animation.ValueAnimator.ofFloat(3f, 19f, 6f, 15f, 3f).apply {
-                duration = 520
+            animator = android.animation.ValueAnimator.ofFloat(3f, 18f, 5f, 13f, 3f).apply {
+                duration = 430
                 repeatCount = android.animation.ValueAnimator.INFINITE
                 addUpdateListener { mouthOpen = it.animatedValue as Float; invalidate() }
                 start()
             }
         } else { mouthOpen = 3f; invalidate() }
     }
+    private fun drawShape(canvas: android.graphics.Canvas, color: Int, style: android.graphics.Paint.Style, stroke: Float, points: FloatArray, close: Boolean = true) {
+        val path = android.graphics.Path()
+        if (points.size < 4) return
+        path.moveTo(points[0], points[1])
+        var i = 2
+        while (i + 1 < points.size) { path.lineTo(points[i], points[i + 1]); i += 2 }
+        if (close) path.close()
+        p.shader = null; p.color = color; p.style = style; p.strokeWidth = stroke
+        canvas.drawPath(path, p)
+    }
     override fun onDraw(canvas: android.graphics.Canvas) {
         super.onDraw(canvas)
+        val side = minOf(width, height).toFloat()
+        val scale = side / 220f
         val cx = width / 2f; val cy = height / 2f
-        val scale = minOf(width, height).toFloat() / 190f
         canvas.save(); canvas.scale(scale, scale, cx, cy)
-        paint.style = android.graphics.Paint.Style.FILL
-        paint.shader = android.graphics.RadialGradient(cx, cy, 95f, intArrayOf(android.graphics.Color.rgb(35,75,72), android.graphics.Color.rgb(5,13,17)), null, android.graphics.Shader.TileMode.CLAMP)
-        face.set(cx-76f, cy-82f, cx+76f, cy+82f); canvas.drawRoundRect(face, 34f, 34f, paint)
-        paint.shader = null; paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = 4f; paint.color = android.graphics.Color.rgb(0,235,100)
-        canvas.drawRoundRect(face, 34f, 34f, paint)
-        paint.style = android.graphics.Paint.Style.FILL; paint.color = android.graphics.Color.rgb(0,245,170)
-        canvas.drawRoundRect(cx-52f, cy-32f, cx-13f, cy-17f, 8f, 8f, paint)
-        canvas.drawRoundRect(cx+13f, cy-32f, cx+52f, cy-17f, 8f, 8f, paint)
-        paint.color = android.graphics.Color.rgb(0,12,12); mouth.set(cx-32f, cy+20f, cx+32f, cy+20f+mouthOpen)
-        canvas.drawRoundRect(mouth, 10f, 10f, paint)
-        paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = 2f; paint.color = android.graphics.Color.rgb(0,240,110); canvas.drawRoundRect(mouth, 10f, 10f, paint)
-        paint.style = android.graphics.Paint.Style.FILL; paint.color = android.graphics.Color.rgb(0,210,95); canvas.drawCircle(cx-86f, cy, 7f, paint); canvas.drawCircle(cx+86f, cy, 7f, paint)
+        p.shader = android.graphics.LinearGradient(cx-90f,cy-90f,cx+90f,cy+100f,intArrayOf(android.graphics.Color.rgb(235,235,232),android.graphics.Color.rgb(90,100,105),android.graphics.Color.rgb(25,30,35),android.graphics.Color.rgb(175,180,180)),null,android.graphics.Shader.TileMode.CLAMP)
+        p.style = android.graphics.Paint.Style.FILL
+        val head = android.graphics.Path().apply { moveTo(cx,cy-101f); lineTo(cx+65f,cy-79f); lineTo(cx+91f,cy-25f); lineTo(cx+76f,cy+55f); lineTo(cx+43f,cy+91f); lineTo(cx,cy+105f); lineTo(cx-43f,cy+91f); lineTo(cx-76f,cy+55f); lineTo(cx-91f,cy-25f); lineTo(cx-65f,cy-79f); close() }
+        canvas.drawPath(head,p)
+        p.shader = null; p.color = android.graphics.Color.rgb(28,34,39); p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 4f; canvas.drawPath(head,p)
+        drawShape(canvas,android.graphics.Color.rgb(65,72,78),android.graphics.Paint.Style.FILL,0f,floatArrayOf(cx-57f,cy-70f,cx-18f,cy-86f,cx-31f,cy-43f,cx-72f,cy-17f))
+        drawShape(canvas,android.graphics.Color.rgb(65,72,78),android.graphics.Paint.Style.FILL,0f,floatArrayOf(cx+57f,cy-70f,cx+18f,cy-86f,cx+31f,cy-43f,cx+72f,cy-17f))
+        drawShape(canvas,android.graphics.Color.rgb(125,132,135),android.graphics.Paint.Style.STROKE,3f,floatArrayOf(cx,cy-96f,cx-12f,cy-53f,cx,cy-30f,cx+12f,cy-53f))
+        drawShape(canvas,android.graphics.Color.rgb(18,20,23),android.graphics.Paint.Style.FILL,0f,floatArrayOf(cx-73f,cy-34f,cx-18f,cy-25f,cx-37f,cy-5f,cx-72f,cy-13f))
+        drawShape(canvas,android.graphics.Color.rgb(18,20,23),android.graphics.Paint.Style.FILL,0f,floatArrayOf(cx+73f,cy-34f,cx+18f,cy-25f,cx+37f,cy-5f,cx+72f,cy-13f))
+        val eye = if (mode == "listening") android.graphics.Color.rgb(0,235,255) else android.graphics.Color.rgb(255,25,18)
+        p.color = eye; p.style = android.graphics.Paint.Style.FILL; p.setShadowLayer(15f,0f,0f,eye)
+        canvas.drawOval(cx-65f,cy-28f,cx-30f,cy-17f,p); canvas.drawOval(cx+30f,cy-28f,cx+65f,cy-17f,p); p.clearShadowLayer()
+        drawShape(canvas,android.graphics.Color.rgb(42,48,52),android.graphics.Paint.Style.FILL,0f,floatArrayOf(cx-17f,cy-27f,cx+17f,cy-27f,cx+10f,cy+25f,cx,cy+34f,cx-10f,cy+25f))
+        drawShape(canvas,android.graphics.Color.rgb(18,23,27),android.graphics.Paint.Style.FILL,0f,floatArrayOf(cx-48f,cy+37f,cx-23f,cy+25f,cx+23f,cy+25f,cx+48f,cy+37f,cx+36f,cy+82f,cx,cy+94f,cx-36f,cy+82f))
+        p.color = android.graphics.Color.BLACK; p.style = android.graphics.Paint.Style.FILL
+        val mh = if (mode == "speaking") mouthOpen else 4f
+        val mouth = android.graphics.RectF(cx-28f,cy+45f,cx+28f,cy+45f+mh)
+        canvas.drawRoundRect(mouth,5f,5f,p)
+        p.color = android.graphics.Color.rgb(190,195,195); p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 2f; canvas.drawRoundRect(mouth,5f,5f,p)
+        p.color = android.graphics.Color.rgb(170,175,180); canvas.drawLine(cx-20f,cy+37f,cx+20f,cy+37f,p); canvas.drawLine(cx-30f,cy+78f,cx+30f,cy+78f,p)
         canvas.restore()
     }
 }
