@@ -525,8 +525,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (statusCode == TextToSpeech.SUCCESS) {
             ttsReady = true
             tts?.language = Locale("hi", "IN")
-            tts?.setSpeechRate(0.92f)
-            tts?.setPitch(0.82f)
+            tts?.setSpeechRate(0.86f)
+            tts?.setPitch(0.68f)
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     runOnUiThread {
