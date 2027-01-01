@@ -108,7 +108,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 Toast.makeText(this@MainActivity, if (pritiMode) "Priti mode चालू ❤️" else "ULTRON mode चालू", Toast.LENGTH_SHORT).show()
             }
         })
-        header.addView(neonButton("☎ Call", 13f).apply { setOnClickListener { showUltronCallDialog() } })
+        header.addView(neonButton("🔊 Voice", 12f).apply { setOnClickListener { showVoiceSettingsDialog() } })
         header.addView(neonButton("AI ⌄", 11f).apply { setOnClickListener { showBackendDialog() } })
         header.addView(neonButton("♛", 18f).apply {
             setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("TDX ULTRON").setMessage("TDX ULTRON • तुम्हारा पर्सनल AI असिस्टेंट").setPositiveButton("ठीक है", null).show() }
@@ -131,6 +131,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER; setTextColor(Color.LTGRAY); setPadding(0, 4, 0, 0)
         }
         hero.addView(robotStatus)
+        val callActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, 12, 0, 8)
+        }
+        callActions.addView(neonButton("♥ Priti Call", 14f).apply {
+            setOnClickListener {
+                setAssistantMode(true)
+                showUltronCallDialog()
+            }
+        }, LinearLayout.LayoutParams(0, 56, 1f).apply { setMargins(3, 0, 5, 0) })
+        callActions.addView(neonButton("◉ ULTRON Call", 14f).apply {
+            setOnClickListener {
+                setAssistantMode(false)
+                showUltronCallDialog()
+            }
+        }, LinearLayout.LayoutParams(0, 56, 1f).apply { setMargins(5, 0, 3, 0) })
+        hero.addView(callActions)
         hero.addView(TextView(this).apply {
             text = "Hi TDX User,"; textSize = 28f; gravity = Gravity.CENTER
             setTextColor(Color.WHITE); setTypeface(null, android.graphics.Typeface.BOLD)
@@ -349,10 +367,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         messageText.contains("quota", ignoreCase = true) ||
                         messageText.contains("rate limit", ignoreCase = true)
                     runOnUiThread {
-                        val friendlyError = if (quotaError) {
-                            "OpenAI usage ya billing limit aa gayi hai. Thodi der baad dobara try karo aur OpenAI API billing/usage check karo."
-                        } else {
-                            "Maaf karna, abhi AI se connection nahi ho paaya. Error: $messageText"
+                        val busyError = messageText.contains("high demand", ignoreCase = true) ||
+                            messageText.contains("overloaded", ignoreCase = true) ||
+                            messageText.contains("temporarily", ignoreCase = true)
+                        val friendlyError = when {
+                            quotaError -> "OpenAI usage ya billing limit aa gayi hai. OpenAI API usage aur billing check karo."
+                            busyError -> "AI server abhi busy hai. 20–30 second baad dobara message bhejo. Tumhara internet theek ho sakta hai; yeh server ki temporary busy problem hai."
+                            else -> "Maaf karna, abhi AI se connection nahi ho paaya. Error: $messageText"
                         }
                         placeholder.text = friendlyError
                         requestInProgress = false
@@ -746,22 +767,67 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun setAssistantMode(enabled: Boolean) {
+        pritiMode = enabled
+        prefs.edit().putBoolean("priti_mode", enabled).apply()
+        robotFace.setPritiMode(enabled)
+        callFaceView?.setPritiMode(enabled)
+        robotStatus.text = if (enabled) "Priti से बात करने के लिए तैयार हूँ ❤️" else "ULTRON से बात करने के लिए तैयार हूँ"
+        input.hint = if (enabled) "Priti से बात करें..." else "ULTRON को संदेश लिखें..."
+        applyCurrentVoiceStyle()
+    }
+
+    private fun showVoiceSettingsDialog() {
+        val engine = tts
+        if (!ttsReady || engine == null) {
+            AlertDialog.Builder(this).setTitle("Voice सेटिंग").setMessage("आवाज़ इंजन अभी तैयार नहीं है। कुछ सेकंड बाद फिर खोलें।").setPositiveButton("ठीक है", null).show()
+            return
+        }
+        val voices = (engine.voices ?: emptySet()).sortedWith(compareBy({ it.locale.language != "hi" }, { !it.name.contains("female", true) && !it.name.contains("woman", true) }, { it.name }))
+        if (voices.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Voice सेटिंग").setMessage("इस फोन के TTS में अलग-अलग आवाज़ें उपलब्ध नहीं हैं। Android Settings > Text-to-speech output में आवाज़ें डाउनलोड करें।").setPositiveButton("ठीक है", null).show()
+            return
+        }
+        val labels = voices.map { voice ->
+            voice.name + " — " + voice.locale.displayName + if (voice.isNetworkConnectionRequired) " (online)" else " (offline)"
+        }.toTypedArray()
+        val selectedName = prefs.getString("priti_voice_name", "") ?: ""
+        val checked = voices.indexOfFirst { it.name == selectedName }.coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Priti की आवाज़ चुनें")
+            .setMessage("Female नाम वाली आवाज़ पहले दिखाई जाती हैं। फोन में उपलब्ध आवाज़ों में से चुनें; हर TTS इंजन में महिला आवाज़ होना निश्चित नहीं है।")
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                prefs.edit().putString("priti_voice_name", voices[which].name).apply()
+                applyCurrentVoiceStyle()
+                Toast.makeText(this, "Priti की आवाज़ चुनी गई", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("बंद करें", null)
+            .show()
+    }
+
     private fun applyCurrentVoiceStyle() {
         val engine = tts ?: return
+        val voices = engine.voices ?: emptySet()
         if (pritiMode) {
-            val voices = engine.voices ?: emptySet()
+            val savedName = prefs.getString("priti_voice_name", "") ?: ""
+            val saved = voices.firstOrNull { it.name == savedName }
             val hindiFemale = voices.firstOrNull { it.locale.language == "hi" &&
-                (it.name.contains("female", true) || it.name.contains("woman", true)) }
+                (it.name.contains("female", true) || it.name.contains("woman", true) || it.name.contains("fem", true)) }
             val anyFemale = voices.firstOrNull { it.name.contains("female", true) ||
-                it.name.contains("woman", true) }
-            val selected = hindiFemale ?: anyFemale
-            if (selected != null) engine.voice = selected else {
+                it.name.contains("woman", true) || it.name.contains("fem", true) }
+            val selected = saved ?: hindiFemale ?: anyFemale
+            if (selected != null) {
+                engine.voice = selected
+                engine.setPitch(1.0f)
+            } else {
                 engine.language = Locale("hi", "IN")
-                engine.setPitch(1.08f)
+                engine.setPitch(1.12f)
             }
-            engine.setSpeechRate(0.94f)
+            engine.setSpeechRate(0.92f)
         } else {
-            engine.language = Locale("hi", "IN")
+            val hindi = voices.firstOrNull { it.locale.language == "hi" }
+            if (hindi != null) engine.voice = hindi else engine.language = Locale("hi", "IN")
             engine.setSpeechRate(0.86f)
             engine.setPitch(0.68f)
         }
