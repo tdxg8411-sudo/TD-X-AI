@@ -21,6 +21,8 @@ import android.view.ViewGroup
 import android.text.InputType
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import android.media.MediaPlayer
+import java.io.File
 import org.json.JSONObject
 import org.json.JSONArray
 import java.net.HttpURLConnection
@@ -39,6 +41,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var robotStatus: TextView
     private lateinit var robotFace: RobotFaceView
     private var tts: TextToSpeech? = null
+    private var remoteVoicePlayer: MediaPlayer? = null
     private var ttsReady = false
     private var requestInProgress = false
     private var voiceConversationActive = false
@@ -401,7 +404,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         if (ttsReady) {
                             robotStatus.text = if (pritiMode) "🔊 Priti बोल रही है..." else "🔊 बोल रहा हूँ..."
                             applyCurrentVoiceStyle()
-                            tts?.speak(finalAnswer, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply")
+                            speakAssistant(finalAnswer, "tdx_reply")
                         }
                     }
                 }
@@ -777,6 +780,137 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         applyCurrentVoiceStyle()
     }
 
+
+    private fun speakAssistant(text: String, utteranceId: String) {
+        val voiceId = prefs.getString("priti_eleven_voice_id", "") ?: ""
+        if (!pritiMode || voiceId.isBlank()) {
+            applyCurrentVoiceStyle()
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            return
+        }
+        thread {
+            try {
+                val connection = (URL(backendUrl().trimEnd('/') + "/voice").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 15000
+                    readTimeout = 60000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                connection.outputStream.use { output ->
+                    output.write(JSONObject().put("text", text.take(1800)).put("voice_id", voiceId).toString().toByteArray(Charsets.UTF_8))
+                }
+                if (connection.responseCode != 200) {
+                    val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    throw IllegalStateException("ElevenLabs: " + detail.take(250))
+                }
+                val audio = connection.inputStream.use { it.readBytes() }
+                connection.disconnect()
+                if (audio.isEmpty()) throw IllegalStateException("Empty voice audio")
+                val audioFile = File(cacheDir, "priti_voice.mp3")
+                audioFile.writeBytes(audio)
+                runOnUiThread {
+                    try {
+                        remoteVoicePlayer?.release()
+                        val player = MediaPlayer()
+                        remoteVoicePlayer = player
+                        player.setDataSource(audioFile.absolutePath)
+                        player.setOnPreparedListener {
+                            robotStatus.text = "🔊 Priti बोल रही है..."
+                            robotFace.setMode("speaking")
+                            robotFace.setTalking(true)
+                            callFaceView?.setMode("speaking")
+                            callFaceView?.setTalking(true)
+                            it.start()
+                        }
+                        player.setOnCompletionListener {
+                            robotFace.setTalking(false)
+                            callFaceView?.setTalking(false)
+                            robotFace.setMode(if (voiceConversationActive) "listening" else "idle")
+                            callFaceView?.setMode(if (voiceConversationActive) "listening" else "idle")
+                            robotStatus.text = if (voiceConversationActive) "अब आप बोलिए..." else "आपसे बात करने के लिए तैयार हूँ"
+                            it.release()
+                            if (remoteVoicePlayer === it) remoteVoicePlayer = null
+                            if (voiceConversationActive && !isFinishing) {
+                                robotStatus.postDelayed({ if (voiceConversationActive && !isFinishing && !requestInProgress) startVoice() }, 700)
+                            }
+                        }
+                        player.setOnErrorListener { mp, _, _ ->
+                            mp.release()
+                            if (remoteVoicePlayer === mp) remoteVoicePlayer = null
+                            applyCurrentVoiceStyle()
+                            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                            true
+                        }
+                        player.prepareAsync()
+                    } catch (_: Exception) {
+                        applyCurrentVoiceStyle()
+                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    robotStatus.text = "Priti की ऑनलाइन आवाज़ उपलब्ध नहीं; फोन की आवाज़ इस्तेमाल हो रही है।"
+                    applyCurrentVoiceStyle()
+                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                }
+            }
+        }
+    }
+
+    private fun loadElevenLabsVoices() {
+        status.text = "ElevenLabs की आवाज़ें लोड हो रही हैं..."
+        thread {
+            try {
+                val connection = (URL(backendUrl().trimEnd('/') + "/voices").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                }
+                val response = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val array = JSONObject(response).optJSONArray("voices") ?: JSONArray()
+                val entries = (0 until array.length()).mapNotNull { index ->
+                    val item = array.optJSONObject(index) ?: return@mapNotNull null
+                    val id = item.optString("voice_id")
+                    if (id.isBlank()) return@mapNotNull null
+                    val name = item.optString("name", "Voice")
+                    val labels = item.optJSONObject("labels") ?: JSONObject()
+                    val gender = labels.optString("gender")
+                    val language = labels.optString("language")
+                    Triple(id, name, "$gender $language")
+                }.sortedWith(compareByDescending<Triple<String, String, String>> { it.third.contains("female", true) }
+                    .thenByDescending { it.third.contains("hi", true) || it.third.contains("hindi", true) }
+                    .thenBy { it.second })
+                runOnUiThread {
+                    status.text = "ElevenLabs • " + entries.size + " आवाज़ें मिलीं"
+                    if (entries.isEmpty()) {
+                        AlertDialog.Builder(this).setTitle("ElevenLabs").setMessage("कोई voice उपलब्ध नहीं मिली। API key की Text to Speech अनुमति जाँचें।").setPositiveButton("ठीक है", null).show()
+                    } else {
+                        val names = entries.map { entry ->
+                            entry.second + if (entry.third.isNotBlank()) " • " + entry.third else ""
+                        }.toTypedArray()
+                        AlertDialog.Builder(this)
+                            .setTitle("Priti की ElevenLabs आवाज़ चुनें")
+                            .setMessage("Female और Hindi टैग वाली आवाज़ें पहले दिखाई गई हैं। चुनने से पहले उपलब्ध voice preview वेबसाइट पर सुन सकते हैं।")
+                            .setItems(names) { _, which ->
+                                prefs.edit().putString("priti_eleven_voice_id", entries[which].first).apply()
+                                setAssistantMode(true)
+                                Toast.makeText(this, entries[which].second + " Priti की आवाज़ चुनी गई", Toast.LENGTH_LONG).show()
+                            }
+                            .setNegativeButton("रद्द करें", null)
+                            .show()
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    status.text = "ElevenLabs voice list नहीं खुली"
+                    AlertDialog.Builder(this).setTitle("ElevenLabs त्रुटि").setMessage("आवाज़ें लोड नहीं हो पाईं। Cloudflare में ELEVENLABS_API_KEY और Text to Speech अनुमति जाँचें।").setPositiveButton("ठीक है", null).show()
+                }
+            }
+        }
+    }
+
     private fun showVoiceSettingsDialog() {
         val engine = tts
         if (!ttsReady || engine == null) {
@@ -802,6 +936,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 Toast.makeText(this, "Priti की आवाज़ चुनी गई", Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
             }
+            .setNeutralButton("ElevenLabs की प्राकृतिक आवाज़ें चुनें") { _, _ -> loadElevenLabsVoices() }
             .setNegativeButton("बंद करें", null)
             .show()
     }
@@ -879,6 +1014,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         speechRecognizer?.destroy()
         speechRecognizer = null
         tts?.stop()
+        remoteVoicePlayer?.release()
+        remoteVoicePlayer = null
         tts?.shutdown()
         super.onDestroy()
     }
