@@ -85,7 +85,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(neonButton("Gemini Auto ⌄", 12f).apply { setOnClickListener { showBackendDialog() } })
         header.addView(neonButton("♛", 18f).apply {
-            setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("TDX AI").setMessage("TDX AI • आपका पर्सनल AI असिस्टेंट").setPositiveButton("ठीक है", null).show() }
+            setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("TDX ULTRON").setMessage("TDX ULTRON • तुम्हारा पर्सनल AI असिस्टेंट").setPositiveButton("ठीक है", null).show() }
         }, LinearLayout.LayoutParams(46, 46).apply { setMargins(6, 0, 0, 0) })
         root.addView(header)
 
@@ -405,9 +405,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val history = loadChatHistory()
         if (history.length() == 0) {
             val greeting = if (backendUrl().isBlank()) {
-                "नमस्ते! मैं TDX AI हूँ। बात शुरू करने के लिए ऊपर ⋯ दबाकर Backend URL सेट करें।"
+                "नमस्ते। मैं TDX ULTRON हूँ। पहले Backend URL सेट करो, फिर बातचीत शुरू करते हैं।"
             } else {
-                "नमस्ते! मैं TDX AI हूँ। बताओ, आज क्या बात करें?"
+                "नमस्ते। मैं ULTRON हूँ। तुम्हारा अगला आदेश क्या है?"
             }
             addMessage(greeting, false)
             return
@@ -484,7 +484,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "बोलिए...")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "ULTRON सुन रहा है। अपना आदेश बोलिए...")
         }
         try {
             startActivityForResult(intent, 100)
@@ -499,6 +499,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (requestCode == 100 && resultCode == RESULT_OK) {
             val result = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             input.setText(result?.firstOrNull() ?: "")
+            if (!input.text.isNullOrBlank()) sendMessage()
         } else if (requestCode == 101 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             try {
