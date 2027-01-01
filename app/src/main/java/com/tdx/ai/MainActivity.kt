@@ -33,7 +33,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var scroll: ScrollView
     private lateinit var status: TextView
     private lateinit var robotStatus: TextView
-    private lateinit var robotFace: TextView
+    private lateinit var robotFace: RobotFaceView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var requestInProgress = false
@@ -97,9 +97,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(12, 18, 12, 18)
             background = rounded(Color.rgb(5, 18, 9), 28f, Color.rgb(0, 220, 65), 2)
         }
-        robotFace = TextView(this).apply {
-            text = "🤖"; textSize = 76f; gravity = Gravity.CENTER
-        }
+        robotFace = RobotFaceView(this).apply { layoutParams = LinearLayout.LayoutParams(190, 190) }
         hero.addView(robotFace)
         robotStatus = TextView(this).apply {
             text = "आपसे बात करने के लिए तैयार हूँ"; textSize = 12f
@@ -542,15 +540,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 override fun onStart(utteranceId: String?) {
                     runOnUiThread {
                         robotStatus.text = "🔊 बोल रहा हूँ..."
-                        robotFace.text = "😮"
-                        robotFace.animate().scaleX(1.12f).scaleY(1.12f).setDuration(180).start()
+                        robotFace.setTalking(true)
                     }
                 }
                 override fun onDone(utteranceId: String?) {
                     runOnUiThread {
                         robotStatus.text = if (voiceConversationActive) "अब आप बोलिए..." else "आपसे बात करने के लिए तैयार हूँ"
-                        robotFace.text = "🤖"
-                        robotFace.animate().scaleX(1f).scaleY(1f).setDuration(180).start()
+                        robotFace.setTalking(false)
                         if (voiceConversationActive && !isFinishing) {
                             robotStatus.postDelayed({ if (voiceConversationActive && !isFinishing && !requestInProgress) startVoice() }, 700)
                         }
@@ -573,5 +569,44 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
+    }
+}
+
+
+private class RobotFaceView(context: Context) : android.view.View(context) {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val face = android.graphics.RectF()
+    private val mouth = android.graphics.RectF()
+    private var mouthOpen = 3f
+    private var animator: android.animation.ValueAnimator? = null
+    fun setTalking(talking: Boolean) {
+        animator?.cancel()
+        if (talking) {
+            animator = android.animation.ValueAnimator.ofFloat(3f, 19f, 6f, 15f, 3f).apply {
+                duration = 520
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                addUpdateListener { mouthOpen = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        } else { mouthOpen = 3f; invalidate() }
+    }
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f; val cy = height / 2f
+        val scale = minOf(width, height).toFloat() / 190f
+        canvas.save(); canvas.scale(scale, scale, cx, cy)
+        paint.style = android.graphics.Paint.Style.FILL
+        paint.shader = android.graphics.RadialGradient(cx, cy, 95f, intArrayOf(android.graphics.Color.rgb(35,75,72), android.graphics.Color.rgb(5,13,17)), null, android.graphics.Shader.TileMode.CLAMP)
+        face.set(cx-76f, cy-82f, cx+76f, cy+82f); canvas.drawRoundRect(face, 34f, 34f, paint)
+        paint.shader = null; paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = 4f; paint.color = android.graphics.Color.rgb(0,235,100)
+        canvas.drawRoundRect(face, 34f, 34f, paint)
+        paint.style = android.graphics.Paint.Style.FILL; paint.color = android.graphics.Color.rgb(0,245,170)
+        canvas.drawRoundRect(cx-52f, cy-32f, cx-13f, cy-17f, 8f, 8f, paint)
+        canvas.drawRoundRect(cx+13f, cy-32f, cx+52f, cy-17f, 8f, 8f, paint)
+        paint.color = android.graphics.Color.rgb(0,12,12); mouth.set(cx-32f, cy+20f, cx+32f, cy+20f+mouthOpen)
+        canvas.drawRoundRect(mouth, 10f, 10f, paint)
+        paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = 2f; paint.color = android.graphics.Color.rgb(0,240,110); canvas.drawRoundRect(mouth, 10f, 10f, paint)
+        paint.style = android.graphics.Paint.Style.FILL; paint.color = android.graphics.Color.rgb(0,210,95); canvas.drawCircle(cx-86f, cy, 7f, paint); canvas.drawCircle(cx+86f, cy, 7f, paint)
+        canvas.restore()
     }
 }
