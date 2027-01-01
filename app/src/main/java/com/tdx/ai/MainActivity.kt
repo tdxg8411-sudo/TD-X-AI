@@ -11,6 +11,8 @@ import android.net.Uri
 import android.util.Base64
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
 import android.content.Intent
 import android.widget.*
 import android.graphics.Color
@@ -43,6 +45,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var micButton: Button? = null
     private var callFaceView: RobotFaceView? = null
     private var pendingVoiceStart = false
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var recognitionRunning = false
+    private val voiceHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var selectedAttachment: Pair<ByteArray, String>? = null
     private val prefs by lazy { getSharedPreferences("tdx_ai_settings", Context.MODE_PRIVATE) }
 
@@ -174,13 +179,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         composer.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 8) })
         val actionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 2, 0, 2) }
         actionRow.addView(neonButton("＋  फ़ाइल", 16f).apply { setOnClickListener { pickAttachment() } }, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(2, 0, 5, 0) })
-        val voiceButton = neonButton("🎤  बोलें", 17f).apply { setOnClickListener {
-            voiceConversationActive = !voiceConversationActive
-            micButton?.text = if (voiceConversationActive) "■  बंद करें" else "🎤  बोलें"
-            if (voiceConversationActive) startVoice() else { tts?.stop(); robotStatus.text = "आवाज़ बातचीत बंद है" }
-        } }
-        micButton = voiceButton
-        actionRow.addView(voiceButton, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(5, 0, 5, 0) })
         actionRow.addView(neonButton("➤  भेजें", 17f).apply { setOnClickListener { sendMessage() } }, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(5, 0, 2, 0) })
         composer.addView(actionRow)
         root.addView(composer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 6, 0, 4) })
@@ -537,21 +535,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .create()
         start.setOnClickListener {
             voiceConversationActive = true
-            micButton?.text = "■  बंद करें"
-            callState.text = "ULTRON सुन रहा है... बोलिए"
+                        callState.text = "ULTRON सुन रहा है... बोलिए"
             startVoice()
         }
         end.setOnClickListener {
             voiceConversationActive = false
             pendingVoiceStart = false
+            stopContinuousListening()
             tts?.stop()
             robotFace.setTalking(false)
             callFaceView?.setTalking(false)
             robotFace.setMode("idle")
             callFaceView?.setMode("idle")
             robotStatus.text = "Voice Call बंद है"
-            micButton?.text = "🎤  बोलें"
-            callState.text = "कॉल समाप्त हो गई"
+                        callState.text = "कॉल समाप्त हो गई"
         }
         dialog.setOnDismissListener {
             voiceConversationActive = false
@@ -607,7 +604,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startVoice() {
-        if (!voiceConversationActive || isFinishing) return
+        if (!voiceConversationActive || isFinishing || requestInProgress || (tts?.isSpeaking == true)) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingVoiceStart = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 200)
@@ -616,21 +613,66 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         pendingVoiceStart = false
-        robotStatus.text = "ULTRON सुन रहा है..."
-        robotFace.setMode("listening")
-        callFaceView?.setMode("listening")
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "ULTRON सुन रहा है। अपना आदेश बोलिए...")
-        }
         try {
-            startActivityForResult(intent, 100)
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) { robotStatus.text = "फोन में Speech Recognition सेवा उपलब्ध नहीं है"; return }
+            if (speechRecognizer == null) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                    setRecognitionListener(object : RecognitionListener {
+                        override fun onReadyForSpeech(params: Bundle?) {
+                            recognitionRunning = true
+                            robotStatus.text = "ULTRON सुन रहा है... सीधे बोलिए"
+                            robotFace.setMode("listening")
+                            callFaceView?.setMode("listening")
+                        }
+                        override fun onBeginningOfSpeech() { robotStatus.text = "सुन रहा हूँ..." }
+                        override fun onRmsChanged(rmsdB: Float) {}
+                        override fun onBufferReceived(buffer: ByteArray?) {}
+                        override fun onEndOfSpeech() { robotStatus.text = "आपकी बात समझ रहा हूँ..." }
+                        override fun onError(error: Int) {
+                            recognitionRunning = false
+                            if (voiceConversationActive && !requestInProgress && tts?.isSpeaking != true) {
+                                robotStatus.text = "आवाज़ साफ़ नहीं मिली, फिर सुन रहा हूँ..."
+                                voiceHandler.postDelayed({ startVoice() }, 650)
+                            }
+                        }
+                        override fun onResults(results: Bundle?) {
+                            recognitionRunning = false
+                            val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                            if (spoken.isNotBlank() && voiceConversationActive) {
+                                input.setText(spoken)
+                                robotStatus.text = "आपकी बात समझ रहा हूँ..."
+                                robotFace.setMode("thinking")
+                                callFaceView?.setMode("thinking")
+                                sendMessage()
+                            } else if (voiceConversationActive) voiceHandler.postDelayed({ startVoice() }, 400)
+                        }
+                        override fun onPartialResults(partialResults: Bundle?) {}
+                        override fun onEvent(eventType: Int, params: Bundle?) {}
+                    })
+                }
+            }
+            if (!recognitionRunning) {
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                    putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+                }
+                speechRecognizer?.startListening(intent)
+            }
         } catch (e: Exception) {
+            recognitionRunning = false
             robotStatus.text = "माइक्रोफोन/वॉइस सेवा उपलब्ध नहीं है"
-            callFaceView?.setMode("idle")
-            Toast.makeText(this, "Voice input उपलब्ध नहीं है। Google Speech Services जाँचें।", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Speech Recognition सेवा उपलब्ध नहीं है।", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun stopContinuousListening() {
+        recognitionRunning = false
+        voiceHandler.removeCallbacksAndMessages(null)
+        try { speechRecognizer?.cancel() } catch (_: Exception) {}
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -722,6 +764,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         voiceConversationActive = false
+        stopContinuousListening()
+        speechRecognizer?.destroy()
+        speechRecognizer = null
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
