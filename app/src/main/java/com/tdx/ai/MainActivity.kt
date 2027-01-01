@@ -870,42 +870,70 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val response = connection.inputStream.bufferedReader().use { it.readText() }
                 connection.disconnect()
                 val array = JSONObject(response).optJSONArray("voices") ?: JSONArray()
+                data class VoiceEntry(
+                    val id: String,
+                    val name: String,
+                    val gender: String,
+                    val isHindi: Boolean
+                )
                 val entries = (0 until array.length()).mapNotNull { index ->
                     val item = array.optJSONObject(index) ?: return@mapNotNull null
                     val id = item.optString("voice_id")
                     if (id.isBlank()) return@mapNotNull null
                     val name = item.optString("name", "Voice")
                     val labels = item.optJSONObject("labels") ?: JSONObject()
-                    val gender = labels.optString("gender")
-                    val language = labels.optString("language")
-                    Triple(id, name, "$gender $language")
-                }.sortedWith(compareByDescending<Triple<String, String, String>> { it.third.contains("female", true) }
-                    .thenByDescending { it.third.contains("hi", true) || it.third.contains("hindi", true) }
-                    .thenBy { it.second })
+                    val gender = labels.optString("gender", "")
+                    val labelLanguage = labels.optString("language", "")
+                    val verified = item.optJSONArray("verified_languages") ?: JSONArray()
+                    val verifiedHindi = (0 until verified.length()).any { n ->
+                        val lang = verified.optJSONObject(n)?.optString("language", "") ?: ""
+                        lang.equals("hi", true) || lang.startsWith("hi-", true) || lang.contains("hindi", true)
+                    }
+                    val isHindi = labelLanguage.equals("hi", true) ||
+                        labelLanguage.contains("hindi", true) || labelLanguage.startsWith("hi-", true) || verifiedHindi
+                    VoiceEntry(id, name, gender, isHindi)
+                }.sortedWith(
+                    compareByDescending<VoiceEntry> { it.gender.equals("female", true) && it.isHindi }
+                        .thenByDescending { it.isHindi }
+                        .thenByDescending { it.gender.equals("female", true) }
+                        .thenBy { it.name }
+                )
                 runOnUiThread {
                     status.text = "ElevenLabs • " + entries.size + " आवाज़ें मिलीं"
                     if (entries.isEmpty()) {
-                        AlertDialog.Builder(this).setTitle("ElevenLabs").setMessage("कोई voice उपलब्ध नहीं मिली। API key की Text to Speech अनुमति जाँचें।").setPositiveButton("ठीक है", null).show()
+                        AlertDialog.Builder(this).setTitle("ElevenLabs").setMessage("कोई आवाज़ उपलब्ध नहीं मिली। API कुंजी की टेक्स्ट टू स्पीच अनुमति जाँचें।").setPositiveButton("ठीक है", null).show()
                     } else {
+                        val hindiFemale = entries.firstOrNull { it.gender.equals("female", true) && it.isHindi }
+                        if (hindiFemale != null) {
+                            prefs.edit().putString("priti_eleven_voice_id", hindiFemale.id).apply()
+                            setAssistantMode(true)
+                            Toast.makeText(this, hindiFemale.name + " — Priti की हिंदी महिला आवाज़ चुन ली गई", Toast.LENGTH_LONG).show()
+                        }
                         val names = entries.map { entry ->
-                            entry.second + if (entry.third.isNotBlank()) " • " + entry.third else ""
+                            entry.name + (if (entry.gender.isNotBlank()) " • " + entry.gender else "") +
+                                (if (entry.isHindi) " • हिंदी" else "")
                         }.toTypedArray()
                         AlertDialog.Builder(this)
-                            .setTitle("Priti की ElevenLabs आवाज़ चुनें")
-                            .setMessage("Female और Hindi टैग वाली आवाज़ें पहले दिखाई गई हैं। चुनने से पहले उपलब्ध voice preview वेबसाइट पर सुन सकते हैं।")
+                            .setTitle("Priti की आवाज़ें")
+                            .setMessage(
+                                if (hindiFemale != null)
+                                    "Priti के लिए हिंदी महिला आवाज़ अपने-आप चुन ली गई है। चाहो तो नीचे से दूसरी आवाज़ चुन सकते हो।"
+                                else
+                                    "इस सूची में हिंदी के लिए प्रमाणित महिला आवाज़ नहीं मिली। अंग्रेज़ी आवाज़ अपने-आप नहीं चुनी गई है।"
+                            )
                             .setItems(names) { _, which ->
-                                prefs.edit().putString("priti_eleven_voice_id", entries[which].first).apply()
+                                prefs.edit().putString("priti_eleven_voice_id", entries[which].id).apply()
                                 setAssistantMode(true)
-                                Toast.makeText(this, entries[which].second + " Priti की आवाज़ चुनी गई", Toast.LENGTH_LONG).show()
+                                Toast.makeText(this, entries[which].name + " Priti की आवाज़ चुनी गई", Toast.LENGTH_LONG).show()
                             }
-                            .setNegativeButton("रद्द करें", null)
+                            .setNegativeButton("बंद करें", null)
                             .show()
                     }
                 }
             } catch (_: Exception) {
                 runOnUiThread {
-                    status.text = "ElevenLabs voice list नहीं खुली"
-                    AlertDialog.Builder(this).setTitle("ElevenLabs त्रुटि").setMessage("आवाज़ें लोड नहीं हो पाईं। Cloudflare में ELEVENLABS_API_KEY और Text to Speech अनुमति जाँचें।").setPositiveButton("ठीक है", null).show()
+                    status.text = "ElevenLabs की आवाज़ें नहीं खुलीं"
+                    AlertDialog.Builder(this).setTitle("ElevenLabs त्रुटि").setMessage("आवाज़ें लोड नहीं हो पाईं। Cloudflare में ELEVENLABS_API_KEY और टेक्स्ट टू स्पीच अनुमति जाँचें।").setPositiveButton("ठीक है", null).show()
                 }
             }
         }
