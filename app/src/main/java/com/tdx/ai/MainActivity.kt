@@ -189,6 +189,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(footer)
         setContentView(root)
         restoreChatHistory()
+        // Keep the ULTRON face visible on launch instead of leaving the scroll at the last chat bubble.
+        scroll.post { scroll.scrollTo(0, 0) }
     }
 
     private fun rounded(fill: Int, radius: Float, stroke: Int, width: Int): android.graphics.drawable.GradientDrawable {
@@ -555,10 +557,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun handlePhoneCallCommand(message: String): Boolean {
-        val asksToCall = message.contains("कॉल लगाओ") || message.contains("कॉल करो") ||
-            message.contains("फोन लगाओ") || message.contains("डायल करो") ||
-            message.contains("call karo", ignoreCase = true) || message.contains("call laga", ignoreCase = true) ||
-            message.contains("dial", ignoreCase = true) || message.contains("number milao", ignoreCase = true)
+        val command = message.trim().lowercase()
+        val asksForUltronVoiceCall = command in setOf("call me", "ultron call", "voice call", "ultron se call", "ultron ko call") ||
+            command.contains("ultron voice call") || command.contains("मुझसे बात करो") ||
+            command.contains("मेरे साथ बात करो") || command.contains("अल्ट्रॉन को कॉल")
+        if (asksForUltronVoiceCall) {
+            showUltronCallDialog()
+            input.text.clear()
+            return true
+        }
+        val asksToCall = command.contains("कॉल लगाओ") || command.contains("कॉल करो") ||
+            command.contains("फोन लगाओ") || command.contains("डायल करो") ||
+            command.contains("call karo") || command.contains("call laga") ||
+            command.contains("dial") || command.startsWith("call ") || command.startsWith("phone ") ||
+            command.contains("number milao")
         if (!asksToCall) return false
         val digits = Regex("\\+?[0-9][0-9 -]{5,}").find(message)?.value?.replace(" ", "")?.replace("-", "")
         if (digits.isNullOrBlank()) {
