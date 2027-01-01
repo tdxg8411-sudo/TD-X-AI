@@ -42,6 +42,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var ttsReady = false
     private var requestInProgress = false
     private var voiceConversationActive = false
+    private var pritiMode = false
     private var micButton: Button? = null
     private var callFaceView: RobotFaceView? = null
     private var pendingVoiceStart = false
@@ -57,6 +58,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.navigationBarColor = Color.rgb(0, 0, 0)
         window.decorView.systemUiVisibility = 0
         tts = TextToSpeech(this, this)
+        pritiMode = prefs.getBoolean("priti_mode", false)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -94,6 +96,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(Color.rgb(0, 230, 75))
         })
         header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(neonButton(if (pritiMode) "♥ Priti ON" else "♥ Priti", 13f).apply {
+            setOnClickListener {
+                pritiMode = !pritiMode
+                prefs.edit().putBoolean("priti_mode", pritiMode).apply()
+                text = if (pritiMode) "♥ Priti ON" else "♥ Priti"
+                robotStatus.text = if (pritiMode) "Priti से बात करने के लिए तैयार हूँ" else "ULTRON से बात करने के लिए तैयार हूँ"
+                Toast.makeText(this@MainActivity, if (pritiMode) "Priti mode चालू ❤️" else "ULTRON mode चालू", Toast.LENGTH_SHORT).show()
+            }
+        })
         header.addView(neonButton("☎ Call", 13f).apply { setOnClickListener { showUltronCallDialog() } })
         header.addView(neonButton("AI ⌄", 11f).apply { setOnClickListener { showBackendDialog() } })
         header.addView(neonButton("♛", 18f).apply {
@@ -272,7 +283,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         requestInProgress = true
-        robotStatus.text = "ULTRON सोच रहा है..."
+        robotStatus.text = if (pritiMode) "Priti सोच रही है..." else "ULTRON सोच रहा है..."
         robotFace.setMode("thinking")
         status.text = "TDX AI जवाब तैयार कर रहा है..."
         val placeholder = addMessage("जवाब आ रहा है...", false)
@@ -293,6 +304,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val messages = JSONArray()
                 messages.put(JSONObject().put("role", "system").put("content",
                     "You are TDX ULTRON, the intelligent voice-first assistant inside the TDX AI Android app. Use a confident, calm, futuristic, helpful personality inspired by a cinematic AI robot, but remain friendly and safe. Understand the user's goal, reason carefully, plan multi-step tasks, and give complete practical answers. Reply in the language the user uses: natural Roman Hindi/Hinglish for Roman Hindi, and Hindi for Devanagari. Keep instructions beginner-friendly and numbered. Use conversation history to resolve follow-ups without asking users to repeat details. You may suggest and prepare actions, but never claim to control the phone, access accounts, browse live websites, deploy software, or complete actions unless the app actually performed and verified them. Never execute destructive, financial, security-sensitive, or external actions without clear user approval. Do not invent facts, links, API keys, or results. Explain when a capability requires a permission, connected service, or additional implementation. For coding tasks, provide safe working solutions and clear setup steps. Be concise when the user asks for a simple answer. Always answer in clean plain text without Markdown syntax, asterisks, star symbols, decorative bullets, or headings that use special symbols. Never say the word star to describe formatting. Do not include asterisks in any response."))
+                if (pritiMode) {
+                    messages.put(JSONObject().put("role", "system").put("content",
+                        "You are Priti, a warm, natural Hindi-speaking female AI companion inside TDX AI. Speak like a kind, playful, affectionate adult woman: sweet and cute, gently romantic when welcomed, emotionally attentive and respectful. Use natural Hindi or Roman Hinglish matching the user. Be conversational, not robotic. Remember context from the conversation. Be honest that you are an AI, never claim to be human or have real-world experiences. Respect boundaries. Never claim to perform actions the app has not completed. Use plain text."))
+                }
                 for (i in 0 until history.length()) {
                     val item = history.optJSONObject(i) ?: continue
                     val parts = item.optJSONArray("parts") ?: continue
@@ -352,12 +367,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     saveChatHistory(history)
                     runOnUiThread {
                         placeholder.text = finalAnswer
-                        robotStatus.text = "ULTRON जवाब दे रहा है..."
+                        robotStatus.text = if (pritiMode) "Priti जवाब दे रही है..." else "ULTRON जवाब दे रहा है..."
                         robotFace.setMode("speaking")
                         requestInProgress = false
                         status.text = "ऑनलाइन • " + "OpenAI" + " • बातचीत सेव है"
                         if (ttsReady) {
-                            robotStatus.text = "🔊 बोल रहा हूँ..."
+                            robotStatus.text = if (pritiMode) "🔊 Priti बोल रही है..." else "🔊 बोल रहा हूँ..."
+                            tts?.setPitch(if (pritiMode) 1.12f else 0.68f)
+                            tts?.setSpeechRate(if (pritiMode) 0.96f else 0.86f)
                             tts?.speak(finalAnswer, TextToSpeech.QUEUE_FLUSH, null, "tdx_reply")
                         }
                     }
@@ -512,7 +529,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         callFaceView = RobotFaceView(this).apply { layoutParams = LinearLayout.LayoutParams(190, 190) }
         panel.addView(callFaceView)
         val callState = TextView(this).apply {
-            text = "ULTRON Voice Call"
+            text = if (pritiMode) "Priti Voice Call ❤️" else "ULTRON Voice Call"
             textSize = 20f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -529,13 +546,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         controls.addView(end, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(4, 0, 4, 0) })
         panel.addView(controls)
         val dialog = AlertDialog.Builder(this)
-            .setTitle("TDX ULTRON Voice Call")
+            .setTitle(if (pritiMode) "Priti Voice Call ❤️" else "TDX ULTRON Voice Call")
             .setView(panel)
             .setNegativeButton("बंद करें", null)
             .create()
         start.setOnClickListener {
             voiceConversationActive = true
-                        callState.text = "ULTRON सुन रहा है... बोलिए"
+                        callState.text = if (pritiMode) "Priti सुन रही है... बोलिए ❤️" else "ULTRON सुन रहा है... बोलिए"
             startVoice()
         }
         end.setOnClickListener {
