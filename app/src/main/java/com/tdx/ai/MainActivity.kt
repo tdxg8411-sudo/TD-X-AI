@@ -77,7 +77,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         header.addView(menu, LinearLayout.LayoutParams(46, 46))
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(10, 0, 0, 0) }
         brand.addView(TextView(this).apply {
-            text = "TDX ULTRON"; textSize = 25f; setTextColor(Color.WHITE)
+            text = "TDX ULTRON"; textSize = 21f; setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
         brand.addView(TextView(this).apply {
@@ -86,7 +86,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         })
         header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(neonButton("☎ Call", 13f).apply { setOnClickListener { showUltronCallDialog() } })
-        header.addView(neonButton("Gemini Auto ⌄", 12f).apply { setOnClickListener { showBackendDialog() } })
+        header.addView(neonButton("AI ⌄", 11f).apply { setOnClickListener { showBackendDialog() } })
         header.addView(neonButton("♛", 18f).apply {
             setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("TDX ULTRON").setMessage("TDX ULTRON • तुम्हारा पर्सनल AI असिस्टेंट").setPositiveButton("ठीक है", null).show() }
         }, LinearLayout.LayoutParams(46, 46).apply { setMargins(6, 0, 0, 0) })
@@ -153,6 +153,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         scroll = ScrollView(this).apply { isFillViewport = false; clipToPadding = false; setPadding(0, 4, 0, 8) }
         chatLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(2, 8, 2, 8) }
         scroll.addView(chatLayout)
+        hero.setPadding(8, 8, 8, 8)
+        robotFace.layoutParams = LinearLayout.LayoutParams(150, 150)
+        chatLayout.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 4, 0, 12) })
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         val composer = LinearLayout(this).apply {
@@ -552,9 +555,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun handlePhoneCallCommand(message: String): Boolean {
-        val asksToCall = message.contains("call", ignoreCase = true) ||
-            message.contains("कॉल") || message.contains("फोन लगाओ") ||
-            message.contains("डायल करो") || message.contains("number milao", ignoreCase = true)
+        val asksToCall = message.contains("कॉल लगाओ") || message.contains("कॉल करो") ||
+            message.contains("फोन लगाओ") || message.contains("डायल करो") ||
+            message.contains("call karo", ignoreCase = true) || message.contains("call laga", ignoreCase = true) ||
+            message.contains("dial", ignoreCase = true) || message.contains("number milao", ignoreCase = true)
         if (!asksToCall) return false
         val digits = Regex("\\+?[0-9][0-9 -]{5,}").find(message)?.value?.replace(" ", "")?.replace("-", "")
         if (digits.isNullOrBlank()) {
