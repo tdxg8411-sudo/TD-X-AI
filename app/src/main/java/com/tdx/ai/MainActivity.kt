@@ -85,6 +85,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(Color.rgb(0, 230, 75))
         })
         header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(neonButton("☎ Call", 13f).apply { setOnClickListener { showUltronCallDialog() } })
         header.addView(neonButton("Gemini Auto ⌄", 12f).apply { setOnClickListener { showBackendDialog() } })
         header.addView(neonButton("♛", 18f).apply {
             setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("TDX ULTRON").setMessage("TDX ULTRON • तुम्हारा पर्सनल AI असिस्टेंट").setPositiveButton("ठीक है", null).show() }
@@ -247,6 +248,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun sendMessage() {
         val message = input.text.toString().trim()
         if (message.isEmpty() && selectedAttachment == null) return
+        if (handlePhoneCallCommand(message)) return
         if (requestInProgress) {
             Toast.makeText(this, "पहले मौजूदा जवाब पूरा होने दें।", Toast.LENGTH_SHORT).show()
             return
@@ -491,6 +493,90 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         ))
         scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
         return text
+    }
+
+    private fun showUltronCallDialog() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(24, 22, 24, 18)
+            setBackgroundColor(Color.rgb(8, 12, 10))
+        }
+        panel.addView(robotFace.also { it.layoutParams = LinearLayout.LayoutParams(190, 190) })
+        val callState = TextView(this).apply {
+            text = "ULTRON Voice Call"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(0, 12, 0, 18)
+        }
+        panel.addView(callState)
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val start = neonButton("🎤  कॉल शुरू", 15f)
+        val end = neonButton("■  कॉल बंद", 15f)
+        controls.addView(start, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(4, 0, 4, 0) })
+        controls.addView(end, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(4, 0, 4, 0) })
+        panel.addView(controls)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("TDX ULTRON Voice Call")
+            .setView(panel)
+            .setNegativeButton("बंद करें", null)
+            .create()
+        start.setOnClickListener {
+            voiceConversationActive = true
+            micButton?.text = "■  बंद करें"
+            callState.text = "ULTRON सुन रहा है... बोलिए"
+            startVoice()
+        }
+        end.setOnClickListener {
+            voiceConversationActive = false
+            tts?.stop()
+            robotFace.setTalking(false)
+            robotFace.setMode("idle")
+            robotStatus.text = "Voice Call बंद है"
+            micButton?.text = "🎤  बोलें"
+            callState.text = "कॉल समाप्त हो गई"
+        }
+        dialog.setOnDismissListener {
+            voiceConversationActive = false
+            tts?.stop()
+            robotFace.setTalking(false)
+            robotFace.setMode("idle")
+            micButton?.text = "🎤  बोलें"
+            robotStatus.text = "आपसे बात करने के लिए तैयार हूँ"
+        }
+        dialog.show()
+    }
+
+    private fun handlePhoneCallCommand(message: String): Boolean {
+        val asksToCall = message.contains("call", ignoreCase = true) ||
+            message.contains("कॉल") || message.contains("फोन लगाओ") ||
+            message.contains("डायल करो") || message.contains("number milao", ignoreCase = true)
+        if (!asksToCall) return false
+        val digits = Regex("\\+?[0-9][0-9 -]{5,}").find(message)?.value?.replace(" ", "")?.replace("-", "")
+        if (digits.isNullOrBlank()) {
+            addMessage("किसी व्यक्ति को कॉल करने के लिए उसका फोन नंबर लिखें या बोलें। मैं नंबर डायलर में खोल दूँगा।", false)
+            input.text.clear()
+            return true
+        }
+        AlertDialog.Builder(this)
+            .setTitle("फोन कॉल की पुष्टि")
+            .setMessage("क्या इस नंबर पर कॉल करने के लिए फोन डायलर खोल दूँ?\\n$digits")
+            .setPositiveButton("डायलर खोलें") { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(digits))))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "फोन डायलर उपलब्ध नहीं है।", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("रद्द", null)
+            .show()
+        addMessage("कॉल का अनुरोध मिला। पुष्टि के बाद फोन डायलर खुलेगा; कॉल तुम वहाँ से शुरू करोगे।", false)
+        input.text.clear()
+        return true
     }
 
     private fun startVoice() {
