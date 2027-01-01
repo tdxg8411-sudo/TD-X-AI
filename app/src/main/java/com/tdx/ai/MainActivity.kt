@@ -279,8 +279,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setText(backendUrl())
         }
-        AlertDialog.Builder(this).setTitle("OpenAI Backend URL")
-            .setMessage("OpenAI API Key सुरक्षित Backend में रहेगी, फोन या APK में नहीं।")
+        AlertDialog.Builder(this).setTitle("TDX AI Backend URL")
+            .setMessage("Gemini की API कुंजी Cloudflare में सुरक्षित रहेगी। फोन या APK में नहीं।")
             .setView(field)
             .setPositiveButton("Save") { _, _ ->
                 val value = field.text.toString().trim().trimEnd('/')
@@ -305,7 +305,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         selectedAttachment = null
         val backend = backendUrl()
         if (backend.isBlank()) {
-            addMessage("पहले ⋯ दबाकर OpenAI Backend URL सेट करें।", false)
+            addMessage("पहले सेटिंग में Backend URL सेट करें।", false)
             return
         }
 
@@ -374,13 +374,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             messageText.contains("overloaded", ignoreCase = true) ||
                             messageText.contains("temporarily", ignoreCase = true)
                         val friendlyError = when {
-                            quotaError -> "OpenAI usage ya billing limit aa gayi hai. OpenAI API usage aur billing check karo."
+                            quotaError -> "Gemini की मुफ़्त उपयोग सीमा पूरी हो गई है या API कुंजी में समस्या है। Google AI Studio में सीमा जाँचें।"
                             busyError -> "AI server abhi busy hai. 20–30 second baad dobara message bhejo. Tumhara internet theek ho sakta hai; yeh server ki temporary busy problem hai."
                             else -> "Maaf karna, abhi AI se connection nahi ho paaya. Error: $messageText"
                         }
                         placeholder.text = friendlyError
                         requestInProgress = false
-                        status.text = if (quotaError) "OpenAI usage limit • quota जाँचें" else "कनेक्शन में समस्या"
+                        status.text = if (quotaError) "Gemini सीमा • कोटा जाँचें" else "कनेक्शन में समस्या"
                         robotStatus.text = "Tumhara message mila hai"
                         if (ttsReady) {
                             robotStatus.text = "🔊 Baat kar raha hoon..."
@@ -400,7 +400,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         robotStatus.text = if (pritiMode) "Priti जवाब दे रही है..." else "ULTRON जवाब दे रहा है..."
                         robotFace.setMode("speaking")
                         requestInProgress = false
-                        status.text = "ऑनलाइन • " + "OpenAI" + " • बातचीत सेव है"
+                        status.text = "ऑनलाइन • Gemini • बातचीत सेव है"
                         if (ttsReady) {
                             robotStatus.text = if (pritiMode) "🔊 Priti बोल रही है..." else "🔊 बोल रहा हूँ..."
                             applyCurrentVoiceStyle()
@@ -782,80 +782,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
 
     private fun speakAssistant(text: String, utteranceId: String) {
-        val voiceId = prefs.getString("priti_eleven_voice_id", "") ?: ""
-        if (!pritiMode || voiceId.isBlank()) {
-            applyCurrentVoiceStyle()
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-            return
-        }
-        thread {
-            try {
-                val connection = (URL(backendUrl().trimEnd('/') + "/voice").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 15000
-                    readTimeout = 60000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                }
-                connection.outputStream.use { output ->
-                    output.write(JSONObject().put("text", text.take(1800)).put("voice_id", voiceId).toString().toByteArray(Charsets.UTF_8))
-                }
-                if (connection.responseCode != 200) {
-                    val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                    throw IllegalStateException("ElevenLabs: " + detail.take(250))
-                }
-                val audio = connection.inputStream.use { it.readBytes() }
-                connection.disconnect()
-                if (audio.isEmpty()) throw IllegalStateException("Empty voice audio")
-                val audioFile = File(cacheDir, "priti_voice.mp3")
-                audioFile.writeBytes(audio)
-                runOnUiThread {
-                    try {
-                        remoteVoicePlayer?.release()
-                        val player = MediaPlayer()
-                        remoteVoicePlayer = player
-                        player.setDataSource(audioFile.absolutePath)
-                        player.setOnPreparedListener {
-                            robotStatus.text = "🔊 Priti बोल रही है..."
-                            robotFace.setMode("speaking")
-                            robotFace.setTalking(true)
-                            callFaceView?.setMode("speaking")
-                            callFaceView?.setTalking(true)
-                            it.start()
-                        }
-                        player.setOnCompletionListener {
-                            robotFace.setTalking(false)
-                            callFaceView?.setTalking(false)
-                            robotFace.setMode(if (voiceConversationActive) "listening" else "idle")
-                            callFaceView?.setMode(if (voiceConversationActive) "listening" else "idle")
-                            robotStatus.text = if (voiceConversationActive) "अब आप बोलिए..." else "आपसे बात करने के लिए तैयार हूँ"
-                            it.release()
-                            if (remoteVoicePlayer === it) remoteVoicePlayer = null
-                            if (voiceConversationActive && !isFinishing) {
-                                robotStatus.postDelayed({ if (voiceConversationActive && !isFinishing && !requestInProgress) startVoice() }, 700)
-                            }
-                        }
-                        player.setOnErrorListener { mp, _, _ ->
-                            mp.release()
-                            if (remoteVoicePlayer === mp) remoteVoicePlayer = null
-                            applyCurrentVoiceStyle()
-                            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-                            true
-                        }
-                        player.prepareAsync()
-                    } catch (_: Exception) {
-                        applyCurrentVoiceStyle()
-                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-                    }
-                }
-            } catch (_: Exception) {
-                runOnUiThread {
-                    robotStatus.text = "Priti की ऑनलाइन आवाज़ उपलब्ध नहीं; फोन की आवाज़ इस्तेमाल हो रही है।"
-                    applyCurrentVoiceStyle()
-                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-                }
-            }
-        }
+        // Free mode: use the phone's built-in TTS. No paid ElevenLabs request is made.
+        applyCurrentVoiceStyle()
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
     }
 
     private fun loadElevenLabsVoices() {
@@ -964,7 +893,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 Toast.makeText(this, "Priti की आवाज़ चुनी गई", Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
             }
-            .setNeutralButton("ElevenLabs की प्राकृतिक आवाज़ें चुनें") { _, _ -> loadElevenLabsVoices() }
             .setNegativeButton("बंद करें", null)
             .show()
     }
