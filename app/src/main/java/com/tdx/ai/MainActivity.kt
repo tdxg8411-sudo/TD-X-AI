@@ -556,8 +556,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 override fun onError(utteranceId: String?) {
                     runOnUiThread {
                         robotStatus.text = "आपसे बात करने के लिए तैयार हूँ"
-                        robotFace.text = "🤖"
-                        robotFace.animate().scaleX(1f).scaleY(1f).setDuration(180).start()
+                        robotFace.setTalking(false)
                     }
                 }
             })
