@@ -126,7 +126,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { showBackendDialog() }
         }, LinearLayout.LayoutParams(0, 42, 1f).apply { setMargins(4, 0, 4, 0) })
         headerTools.addView(neonButton("⚙", 17f).apply {
-            setOnClickListener { showBackendDialog() }
+            setOnClickListener { showSettingsDialog() }
         }, LinearLayout.LayoutParams(44, 42).apply { setMargins(4, 0, 2, 0) })
         header.addView(headerTools)
         root.addView(header)
@@ -238,7 +238,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         footer.addView(navButton("⌂", "Home", true), LinearLayout.LayoutParams(0, 62, 1f))
         footer.addView(navButton("◷", "History", false).apply { setOnClickListener { scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) } } }, LinearLayout.LayoutParams(0, 62, 1f))
         footer.addView(navButton("▧", "Images", false).apply { setOnClickListener { input.setText("Create an image: "); input.setSelection(input.text.length) } }, LinearLayout.LayoutParams(0, 62, 1f))
-        footer.addView(navButton("⚙", "Settings", false).apply { setOnClickListener { showBackendDialog() } }, LinearLayout.LayoutParams(0, 62, 1f))
+        footer.addView(navButton("⚙", "Settings", false).apply { setOnClickListener { showSettingsDialog() } }, LinearLayout.LayoutParams(0, 62, 1f))
         root.addView(footer)
         setContentView(root)
         restoreChatHistory()
@@ -285,6 +285,49 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun backendUrl(): String = prefs.getString("openai_backend_url", "https://td-x-ai-openai.tdxg8411.workers.dev") ?: "https://td-x-ai-openai.tdxg8411.workers.dev"
+
+    private fun showSettingsDialog() {
+        val items = arrayOf(
+            "Priti की आवाज़ चुनें",
+            "आवाज़ की गति",
+            "Priti मोड चालू / बंद",
+            "Backend कनेक्शन",
+            "चैट हिस्ट्री साफ़ करें"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("⚙ TDX AI सेटिंग्स")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showVoiceSettingsDialog()
+                    1 -> showSpeechRateDialog()
+                    2 -> {
+                        setAssistantMode(!pritiMode)
+                        Toast.makeText(this, if (pritiMode) "Priti मोड चालू" else "ULTRON मोड चालू", Toast.LENGTH_SHORT).show()
+                    }
+                    3 -> showBackendDialog()
+                    4 -> confirmClearChat()
+                }
+            }
+            .setNegativeButton("बंद करें", null)
+            .show()
+    }
+
+    private fun showSpeechRateDialog() {
+        val rates = floatArrayOf(0.75f, 0.85f, 0.92f, 1.0f, 1.1f, 1.2f)
+        val labels = arrayOf("धीमी 0.75×", "0.85×", "सामान्य 0.92×", "1.0×", "तेज़ 1.1×", "1.2×")
+        val current = prefs.getFloat("priti_speech_rate", 0.92f)
+        val checked = rates.indices.minByOrNull { kotlin.math.abs(rates[it] - current) } ?: 2
+        AlertDialog.Builder(this)
+            .setTitle("Priti की आवाज़ की गति")
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                prefs.edit().putFloat("priti_speech_rate", rates[which]).apply()
+                applyCurrentVoiceStyle()
+                Toast.makeText(this, "आवाज़ की गति सेव हो गई", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("बंद करें", null)
+            .show()
+    }
 
     private fun showBackendDialog() {
         val field = EditText(this).apply {
@@ -928,7 +971,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 engine.language = Locale("hi", "IN")
                 engine.setPitch(1.12f)
             }
-            engine.setSpeechRate(0.92f)
+            engine.setSpeechRate(prefs.getFloat("priti_speech_rate", 0.92f))
         } else {
             val hindi = voices.firstOrNull { it.locale.language == "hi" }
             if (hindi != null) engine.voice = hindi else engine.language = Locale("hi", "IN")
