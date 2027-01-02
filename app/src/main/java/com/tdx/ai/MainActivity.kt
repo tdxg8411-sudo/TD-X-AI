@@ -94,7 +94,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         headerTop.addView(menu, LinearLayout.LayoutParams(44, 44))
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(8, 0, 0, 0) }
         brand.addView(TextView(this).apply {
-            text = "TDX ULTRON"; textSize = 20f; setTextColor(Color.WHITE)
+            text = "TDX AI"; textSize = 20f; setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
         brand.addView(TextView(this).apply {
@@ -134,11 +134,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(12, 18, 12, 18)
+            setPadding(8, 8, 8, 8)
             background = rounded(Color.rgb(5, 18, 9), 28f, Color.rgb(0, 220, 65), 2)
         }
         robotFace = RobotFaceView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(190, 190)
+            layoutParams = LinearLayout.LayoutParams(112, 112)
             setPritiMode(pritiMode)
         }
         hero.addView(robotFace)
@@ -157,7 +157,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 setAssistantMode(true)
                 showUltronCallDialog()
             }
-        }, LinearLayout.LayoutParams(0, 56, 1f).apply { setMargins(3, 0, 5, 0) })
+        }, LinearLayout.LayoutParams(0, 48, 1f).apply { setMargins(3, 0, 5, 0) })
         callActions.addView(neonButton("◉ ULTRON Call", 14f).apply {
             setOnClickListener {
                 setAssistantMode(false)
@@ -166,11 +166,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }, LinearLayout.LayoutParams(0, 56, 1f).apply { setMargins(5, 0, 3, 0) })
         hero.addView(callActions)
         hero.addView(TextView(this).apply {
-            text = "Hi TDX User,"; textSize = 28f; gravity = Gravity.CENTER
+            text = "Hi TDX User,"; textSize = 20f; gravity = Gravity.CENTER
             setTextColor(Color.WHITE); setTypeface(null, android.graphics.Typeface.BOLD)
         })
         hero.addView(TextView(this).apply {
-            text = "Let's get into it  🚀"; textSize = 21f; gravity = Gravity.CENTER
+            text = "Let's get into it  🚀"; textSize = 15f; gravity = Gravity.CENTER
             setTextColor(Color.rgb(0, 235, 75)); setPadding(0, 2, 0, 4)
         })
         hero.addView(TextView(this).apply {
@@ -214,7 +214,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         chatLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(2, 8, 2, 8) }
         scroll.addView(chatLayout)
         hero.setPadding(8, 8, 8, 8)
-        robotFace.layoutParams = LinearLayout.LayoutParams(150, 150)
+        robotFace.layoutParams = LinearLayout.LayoutParams(112, 112)
         chatLayout.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 4, 0, 12) })
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
